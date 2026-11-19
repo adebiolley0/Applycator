@@ -251,4 +251,6 @@ AI provider: Mistral (see ARCHITECTURE.md §5).
 - [x] v1 device: Android only (desktop later, same codebase, data moved via export)
 - [x] Status list accepted; Accepted closes the application
 - [x] Writing workspace is a core Phase 1 feature (§2.4)
+- [x] Cover letter export: simple clean layout (no custom template)
+- [x] Sharing drafts with others for feedback: not in v1
 - [ ] Interview types: refine later
