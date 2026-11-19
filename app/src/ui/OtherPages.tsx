@@ -6,6 +6,7 @@ import type { Answer, Application, Contact, Interview, Note, Settings, Status, S
 import { ENTRY_TYPES, STATUSES, daysBetween, fmtDate, isClosed, statusLabel } from '../core/domain';
 import { ATS_LABELS, domainOf } from '../core/ats';
 import { DEFAULT_TEMPLATES } from '../core/templates';
+import { AiSettingsSection } from './AiSettings';
 import { Empty, SavedInput, StatusBadge, TopBar, toast, useCompanies, useSettings } from './common';
 
 export function CompanyPage() {
@@ -325,6 +326,8 @@ export function SettingsPage() {
           value={String(settings.ghostDays)}
           onSave={(v) => parseInt(v, 10) > 0 && save({ ghostDays: parseInt(v, 10) })}
         />
+
+        <AiSettingsSection settings={settings} save={save} />
 
         <h3>Email templates</h3>
         <p className="muted small">

@@ -3,7 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import type { Application, Requirement, RequirementKind, Strength, VaultEntry } from '../core/types';
 import { ENTRY_TYPES, REQ_KINDS, uid } from '../core/domain';
-import { Chips, Empty, Sheet } from './common';
+import { Link } from 'react-router-dom';
+import { Chips, Empty, Sheet, toast, useSettings } from './common';
+import { isAiReady } from '../ai/defaults';
+import { aiErrorMessage } from '../ai/types';
+import { analyseWithAi } from '../actions';
 
 type Filter = RequirementKind | 'all';
 const STRENGTHS: { id: Strength; label: string }[] = [
@@ -19,6 +23,30 @@ export function RequirementsTab({ app }: { app: Application }) {
   const [linking, setLinking] = useState<Requirement>();
   const [newText, setNewText] = useState('');
   const [newKind, setNewKind] = useState<RequirementKind>('must');
+  const settings = useSettings();
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const aiReady = isAiReady(settings.ai);
+
+  async function runAnalysis() {
+    const touched = reqs.filter((r) => r.strength || r.entryIds.length || r.note.trim()).length;
+    const replaced = reqs.length - touched;
+    if (
+      replaced > 0 &&
+      !confirm(`AI will replace ${replaced} requirement${replaced === 1 ? '' : 's'} you have not worked on yet. The ${touched} you rated or linked stay. Continue?`)
+    )
+      return;
+    setAiBusy(true);
+    setAiError('');
+    try {
+      const r = await analyseWithAi(app);
+      toast(`AI found ${r.added} requirement${r.added === 1 ? '' : 's'}${r.costUsd !== undefined ? ` · about $${r.costUsd.toFixed(4)}` : ''}`);
+    } catch (e) {
+      setAiError(aiErrorMessage(e));
+    } finally {
+      setAiBusy(false);
+    }
+  }
 
   const count = (k: RequirementKind) => reqs.filter((r) => r.kind === k).length;
   const shown = reqs.filter((r) => (filter === 'all' ? r.kind !== 'ignore' : r.kind === filter));
@@ -44,6 +72,20 @@ export function RequirementsTab({ app }: { app: Application }) {
 
   return (
     <div>
+      {app.posting?.text.trim() &&
+        (aiReady ? (
+          <div className="row-wrap" style={{ marginBottom: 10 }}>
+            <button className="btn btn-small" onClick={runAnalysis} disabled={aiBusy}>
+              {aiBusy ? 'Analysing…' : '✦ Analyse with AI'}
+            </button>
+            <span className="muted small">Sends the posting text to your AI provider.</span>
+          </div>
+        ) : (
+          <p className="muted small">
+            Tip: turn on AI in <Link to="/settings">Settings</Link> to classify requirements automatically.
+          </p>
+        ))}
+      {aiError && <div className="notice notice-bad">{aiError}</div>}
       {rated.length > 0 && (
         <p className="small row-wrap">
           <span className="badge badge-good">{byStrength('strong')} strong</span>

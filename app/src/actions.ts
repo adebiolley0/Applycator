@@ -130,3 +130,34 @@ export async function reparseRequirements(app: Application): Promise<number> {
   );
   return fresh.length;
 }
+
+/**
+ * Re-reads the archived posting with AI: replaces requirements the user has not touched,
+ * and fills overview fields that are still empty. Throws AiError on failure.
+ */
+export async function analyseWithAi(app: Application) {
+  const { runAi } = await import('./ai/run');
+  const { analysePostingTask, mergeRequirements } = await import('./ai/tasks/analysePosting');
+  if (!app.posting?.text.trim()) throw new Error('Save the job posting text first (Posting tab).');
+  const company = await db.companies.get(app.companyId);
+  const result = await runAi(analysePostingTask({ title: app.title, company: company?.name ?? '', text: app.posting.text }));
+  const a = result.data;
+
+  const existing = await db.requirements.where('applicationId').equals(app.id).sortBy('order');
+  const merge = mergeRequirements(existing, a.requirements);
+  const start = existing.length;
+  await db.transaction('rw', db.requirements, db.applications, async () => {
+    await db.requirements.bulkDelete(merge.removeIds);
+    await db.requirements.bulkAdd(
+      merge.add.map((r, i) => ({ id: uid(), applicationId: app.id, kind: r.kind, text: r.text, section: r.section, entryIds: [], note: '', order: start + i })),
+    );
+    const patch: Partial<Application> = { updatedAt: nowIso() };
+    if (!app.deadline && a.deadline && /^\d{4}-\d{2}-\d{2}$/.test(a.deadline)) patch.deadline = a.deadline;
+    if (!app.location && a.location) patch.location = a.location;
+    if (!app.workModel && a.workModel) patch.workModel = a.workModel;
+    if (!app.salary && a.salary) patch.salary = a.salary;
+    await db.applications.update(app.id, patch);
+  });
+  await logEvent(app.id, 'ai', `Requirements analysed with AI (${merge.add.length} found, ${merge.kept} of yours kept)`);
+  return { added: merge.add.length, kept: merge.kept, costUsd: result.costUsd };
+}

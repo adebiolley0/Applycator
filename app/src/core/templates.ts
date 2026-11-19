@@ -1,4 +1,5 @@
 import type { EmailTemplate, Settings } from './types';
+import { DEFAULT_AI_SETTINGS } from '../ai/defaults';
 
 export const DEFAULT_TEMPLATES: EmailTemplate[] = [
   {
@@ -86,6 +87,7 @@ export const DEFAULT_SETTINGS: Settings = {
   followUpDays: [7, 14],
   ghostDays: 30,
   templates: DEFAULT_TEMPLATES,
+  ai: DEFAULT_AI_SETTINGS,
 };
 
 export type Placeholders = Record<string, string>;

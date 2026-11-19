@@ -55,4 +55,10 @@ cd android && ./gradlew assembleDebug
   search with interview question log, insights
 
 Not built yet: Android share-sheet target ("Share to Applycator"), calendar view, adding
-interviews to the phone calendar, app lock, backup/export, AI (Phase 2).
+interviews to the phone calendar, app lock, backup/export.
+
+## AI (Phase 2, in progress)
+
+Provider-agnostic layer in `app/src/ai`; first provider is Anthropic (Claude Haiku 5.5). Turn it on in
+**Settings → AI assistant**, paste an API key, tap **Test connection**. Available so far: **Analyse with AI** on an
+application's Requirements tab.

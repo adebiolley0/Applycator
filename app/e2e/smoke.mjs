@@ -276,6 +276,65 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Jane Doe'));
   await step('insights and settings');
 
+  // --- AI: settings, test connection, analyse a posting (Claude API simulated)
+  const aiCalls = [];
+  await context.route('https://api.anthropic.com/**', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}');
+    aiCalls.push(body);
+    const isPing = String(body.system ?? '').includes('connection check');
+    const answer = isPing
+      ? { ok: true }
+      : {
+          requirements: [
+            { text: 'Production experience with PyTorch', kind: 'must', section: 'Requirements' },
+            { text: 'Publications at ML venues', kind: 'nice', section: 'Nice to have' },
+            { text: 'Based in London, 3 days a week in the office', kind: 'logistics', section: '' },
+          ],
+          deadline: '2027-04-01',
+          location: 'London',
+          workModel: 'Hybrid',
+          salary: null,
+        };
+    await route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify({
+        id: 'msg_test', type: 'message', role: 'assistant', model: body.model,
+        content: [{ type: 'text', text: JSON.stringify(answer) }],
+        stop_reason: 'end_turn', stop_sequence: null,
+        usage: { input_tokens: 900, output_tokens: 150, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+      }),
+    });
+  });
+  await page.goto(`${base}#/settings`);
+  await page.getByLabel('Use AI features').click();
+  await page.getByLabel('Use AI features', { exact: true }).and(page.locator(':checked')).waitFor();
+  await page.getByLabel('API key').fill('sk-ant-e2e');
+  await page.getByLabel('Model').click();
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  await page.getByText('Connected. Model: claude-haiku-5-5.').waitFor();
+  await page.getByText(/This month: 1 AI request/).waitFor();
+  await shot('ai-settings');
+
+  await page.goto(base);
+  await page.getByRole('tab', { name: /^All/ }).first().click();
+  await page.locator('a.card', { hasText: 'ML Engineer' }).click();
+  await page.getByRole('tab', { name: 'Requirements' }).click();
+  await page.getByRole('button', { name: /Analyse with AI/ }).click();
+  await page.locator('.req', { hasText: 'Production experience with PyTorch' }).waitFor();
+  await page.locator('.req', { hasText: 'Based in London' }).waitFor();
+  assert.equal(await page.locator('.req', { hasText: /^PyTorch/ }).count(), 0, 'untouched heuristic requirement replaced');
+  const aiReq = aiCalls.at(-1);
+  assert.equal(aiReq.model, "claude-haiku-5-5");
+  assert.match(aiReq.messages[0].content, /<posting>[\s\S]*PyTorch[\s\S]*<\/posting>/);
+  assert.equal(aiReq.output_config.format.type, 'json_schema');
+  await shot('ai-requirements');
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  assert.equal(await page.getByLabel('Deadline').inputValue(), '2027-04-01');
+  assert.equal(await page.getByLabel('Work model').inputValue(), 'Hybrid');
+  await step('AI: connection test, posting analysed, requirements replaced, empty fields filled');
+
   assert.deepEqual(errors, [], 'no console errors');
   console.log('\nAll smoke checks passed.');
 } catch (e) {

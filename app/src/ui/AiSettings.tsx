@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import type { AiUsageRecord, Settings } from '../core/types';
+import { PROVIDERS, isAiReady, providerInfo } from '../ai/defaults';
+import { aiErrorMessage, type ProviderId } from '../ai/types';
+import { Field, SavedInput } from './common';
+
+export function AiSettingsSection({ settings, save }: { settings: Settings; save: (patch: Partial<Settings>) => Promise<unknown> }) {
+  const ai = settings.ai;
+  const info = providerInfo(ai.provider);
+  const setAi = (patch: Partial<Settings['ai']>) => save({ ai: { ...ai, ...patch } });
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string }>();
+  const usage = useLiveQuery(() => db.aiUsage.toArray(), [], [] as AiUsageRecord[]);
+
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const month = usage.filter((u) => new Date(u.at) >= monthStart);
+  const tokens = month.reduce((n, u) => n + u.inputTokens + u.outputTokens, 0);
+  const cost = month.reduce((n, u) => n + (u.costUsd ?? 0), 0);
+
+  async function test() {
+    setTesting(true);
+    setResult(undefined);
+    try {
+      const { runAi } = await import('../ai/run');
+      const { pingTask } = await import('../ai/tasks/ping');
+      const r = await runAi(pingTask(), { settings: { ...ai, enabled: true } });
+      setResult({ ok: true, text: `Connected. Model: ${r.model}.` });
+    } catch (e) {
+      setResult({ ok: false, text: aiErrorMessage(e) });
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  return (
+    <>
+      <h3>AI assistant</h3>
+      <label className="check-row">
+        <input type="checkbox" checked={ai.enabled} onChange={(e) => setAi({ enabled: e.target.checked })} />
+        <span>Use AI features</span>
+      </label>
+      <p className="muted small">
+        When you use an AI feature, only the text it needs (for example one job posting) is sent to the provider below. Nothing is sent
+        otherwise.
+      </p>
+      <Field label="Provider">
+        <select
+          value={ai.provider}
+          onChange={(e) => {
+            const provider = e.target.value as ProviderId;
+            void setAi({ provider, model: providerInfo(provider).defaultModel });
+          }}
+        >
+          {PROVIDERS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <SavedInput label="Model" value={ai.model} onSave={(model) => setAi({ model: model.trim() })} hint={`Suggested: ${info.suggestedModels.join(', ')}`} />
+      <SavedInput
+        label="API key"
+        type="password"
+        value={ai.apiKey}
+        onSave={(apiKey) => setAi({ apiKey: apiKey.trim() })}
+        hint={`${info.keyHint}. Stored only on this device. Create one at ${info.keyUrl}`}
+      />
+      <div className="row-wrap">
+        <button className="btn btn-small" onClick={test} disabled={testing || !ai.apiKey.trim()}>
+          {testing ? 'Testing…' : 'Test connection'}
+        </button>
+        {ai.enabled && !isAiReady(ai) && <span className="muted small">Add an API key to start.</span>}
+      </div>
+      {result && (
+        <div className={`notice ${result.ok ? 'notice-info' : 'notice-bad'}`} style={{ marginTop: 8 }}>
+          {result.text}
+        </div>
+      )}
+      <p className="muted small" style={{ marginTop: 8 }}>
+        This month: {month.length} AI request{month.length === 1 ? '' : 's'}, {tokens.toLocaleString()} tokens
+        {cost > 0 ? `, about $${cost.toFixed(cost < 0.1 ? 4 : 2)}` : ''}.
+      </p>
+    </>
+  );
+}
