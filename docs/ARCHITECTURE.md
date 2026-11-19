@@ -6,7 +6,7 @@
 |---|---|---|
 | D1 | One React + TypeScript codebase; Capacitor (Android), Tauri (desktop, later) | Accepted |
 | D2 | **v1 is local-only: all data stays on the device, no backend, no account** | Accepted |
-| D3 | AI is **provider-agnostic** (`app/src/ai`): features describe a task with a zod schema; adapters per provider. First provider: **Anthropic, Claude Haiku 5.5** (`claude-haiku-5-5`). Mistral and others are added as adapters later | Accepted (supersedes "Mistral") |
+| D3 | AI is **provider-agnostic** (`app/src/ai`): features describe a task with a zod schema; adapters per provider. Providers: **Anthropic** (default Claude Haiku 5.5, `claude-haiku-5-5`) and **Mistral** (default `mistral-small-latest`); API keys stored per provider | Accepted (supersedes "Mistral") |
 | D4 | v1 runs on one device: Android (Galaxy S23); desktop is a later build of the same code | Accepted |
 | D5 | Sync between devices: later, as encrypted export/import first, then optional sync | Proposed |
 | D6 | Phase 1 storage is **IndexedDB (Dexie)** in the app's private storage, not SQLite. Same code runs in the browser for development and tests; no native database plugin to maintain. Revisit if full-text search or data size needs it | Accepted (implementation) |
@@ -124,12 +124,14 @@ feature ──► AiTask { name, system, prompt, schema (zod), maxOutputTokens, 
          AiProvider.generate(task)     src/ai/types.ts: the provider-agnostic contract
              │
              ├─ AnthropicProvider      src/ai/providers/anthropic.ts: official SDK, structured outputs
-             └─ (MistralProvider, …)   add a file + one case in src/ai/registry.ts
+             ├─ MistralProvider        src/ai/providers/mistral.ts: chat completions, strict JSON schema
+             └─ (more)                 add a file + one case in src/ai/registry.ts
 ```
 
 - Every provider returns data that passes the task's zod schema, or throws `AiError` with a common kind
   (`auth`, `rate_limit`, `network`, `refused`, `truncated`, `invalid_output`, `bad_request`, `provider`, `not_configured`).
-- Provider, model and API key are chosen in Settings and stored on the device. Calls go straight from the phone to the provider.
+- Provider, model and one API key per provider are chosen in Settings and stored on the device.
+- Tests: fake-API unit tests per adapter; `src/ai/live.test.ts` makes real calls when `AI_LIVE=mistral` is set (Mistral verified live). Calls go straight from the phone to the provider.
 - Adapters are loaded only when an AI feature is used, so the app starts as fast as without AI.
 - First feature: **Analyse with AI** on the Requirements tab (`src/ai/tasks/analysePosting.ts`): classifies the posting,
   replaces only requirements the user has not touched, and fills empty overview fields (deadline, location, work model, salary).

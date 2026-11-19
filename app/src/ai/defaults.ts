@@ -25,6 +25,16 @@ export const PROVIDERS: ProviderInfo[] = [
       'claude-opus-5-5': { input: 4, output: 20 },
     },
   },
+  {
+    id: 'mistral',
+    label: 'Mistral',
+    defaultModel: 'mistral-small-latest',
+    suggestedModels: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
+    keyHint: 'From the Mistral console (La Plateforme)',
+    keyUrl: 'https://console.mistral.ai/api-keys',
+    // Prices change often; add them here when confirmed. Unknown models show tokens only.
+    prices: {},
+  },
 ];
 
 export const providerInfo = (id: ProviderId) => PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0];
@@ -33,11 +43,14 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   enabled: false,
   provider: 'anthropic',
   model: PROVIDERS[0].defaultModel,
-  apiKey: '',
+  apiKeys: {},
 };
 
+/** The API key for the selected provider. */
+export const keyFor = (s: AiSettings) => (s.apiKeys?.[s.provider] ?? '').trim();
+
 export function isAiReady(s: AiSettings): boolean {
-  return s.enabled && Boolean(s.apiKey.trim()) && Boolean(s.model.trim());
+  return s.enabled && Boolean(keyFor(s)) && Boolean(s.model.trim());
 }
 
 /** Estimated cost in USD, or undefined when the model's price is unknown. */

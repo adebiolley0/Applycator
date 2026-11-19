@@ -94,7 +94,7 @@ describe('registry', () => {
   it('refuses to build a provider until AI is set up', async () => {
     expect(isAiReady(DEFAULT_AI_SETTINGS)).toBe(false);
     await expect(createProvider(DEFAULT_AI_SETTINGS)).rejects.toBeInstanceOf(AiError);
-    const p = await createProvider({ ...DEFAULT_AI_SETTINGS, enabled: true, apiKey: ' sk-ant-x ' });
+    const p = await createProvider({ ...DEFAULT_AI_SETTINGS, enabled: true, apiKeys: { anthropic: ' sk-ant-x ' } });
     expect(p.id).toBe('anthropic');
   });
   it('estimates cost for known models only', () => {

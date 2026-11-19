@@ -309,7 +309,7 @@ try {
   await page.goto(`${base}#/settings`);
   await page.getByLabel('Use AI features').click();
   await page.getByLabel('Use AI features', { exact: true }).and(page.locator(':checked')).waitFor();
-  await page.getByLabel('API key').fill('sk-ant-e2e');
+  await page.getByLabel('Anthropic (Claude) API key').fill('sk-ant-e2e');
   await page.getByLabel('Model').click();
   await page.waitForTimeout(900);
   await page.getByRole('button', { name: 'Test connection' }).click();

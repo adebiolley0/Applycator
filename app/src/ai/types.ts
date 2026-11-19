@@ -6,14 +6,14 @@ import type { z } from 'zod';
  * a request for its own API and returns validated data.
  */
 
-export type ProviderId = 'anthropic';
+export type ProviderId = 'anthropic' | 'mistral';
 
 export interface AiSettings {
   enabled: boolean;
   provider: ProviderId;
   model: string;
-  /** Stored only on this device. */
-  apiKey: string;
+  /** One key per provider, stored only on this device. */
+  apiKeys: Partial<Record<ProviderId, string>>;
 }
 
 export interface AiTask<T> {

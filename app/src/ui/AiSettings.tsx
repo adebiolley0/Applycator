@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import type { AiUsageRecord, Settings } from '../core/types';
-import { PROVIDERS, isAiReady, providerInfo } from '../ai/defaults';
+import { PROVIDERS, isAiReady, keyFor, providerInfo } from '../ai/defaults';
 import { aiErrorMessage, type ProviderId } from '../ai/types';
 import { Field, SavedInput } from './common';
 
@@ -64,14 +64,14 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
       </Field>
       <SavedInput label="Model" value={ai.model} onSave={(model) => setAi({ model: model.trim() })} hint={`Suggested: ${info.suggestedModels.join(', ')}`} />
       <SavedInput
-        label="API key"
+        label={`${info.label} API key`}
         type="password"
-        value={ai.apiKey}
-        onSave={(apiKey) => setAi({ apiKey: apiKey.trim() })}
+        value={keyFor(ai)}
+        onSave={(key) => setAi({ apiKeys: { ...ai.apiKeys, [ai.provider]: key.trim() } })}
         hint={`${info.keyHint}. Stored only on this device. Create one at ${info.keyUrl}`}
       />
       <div className="row-wrap">
-        <button className="btn btn-small" onClick={test} disabled={testing || !ai.apiKey.trim()}>
+        <button className="btn btn-small" onClick={test} disabled={testing || !keyFor(ai)}>
           {testing ? 'Testing…' : 'Test connection'}
         </button>
         {ai.enabled && !isAiReady(ai) && <span className="muted small">Add an API key to start.</span>}

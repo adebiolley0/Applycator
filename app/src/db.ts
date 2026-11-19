@@ -72,7 +72,11 @@ export const db = new AppDb();
 export async function getSettings(): Promise<Settings> {
   const row = await db.settings.get('main');
   const value: Partial<Settings> = row?.value ?? {};
-  return { ...DEFAULT_SETTINGS, ...value, ai: { ...DEFAULT_SETTINGS.ai, ...(value.ai ?? {}) } };
+  const ai = { ...DEFAULT_SETTINGS.ai, ...(value.ai ?? {}) } as Settings['ai'] & { apiKey?: string };
+  // Version 0.2 stored a single Anthropic key.
+  if (ai.apiKey && !ai.apiKeys?.anthropic) ai.apiKeys = { ...ai.apiKeys, anthropic: ai.apiKey };
+  delete ai.apiKey;
+  return { ...DEFAULT_SETTINGS, ...value, ai };
 }
 
 export const saveSettings = (value: Settings) => db.settings.put({ key: 'main', value });
