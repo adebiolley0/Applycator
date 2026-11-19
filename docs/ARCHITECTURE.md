@@ -57,14 +57,12 @@ What "local-only" means precisely:
 
 **Platform services are interfaces** (`StorageService`, `SecretStore`, `HttpClient`, `Notifier`…), so the Tauri desktop build later swaps in its own versions (SQLite through Tauri, OS keychain) without touching the app logic.
 
-### Backup & moving data (important when there's no cloud)
+### Backup & moving data
 
-If the phone is lost and there's no backup, everything is lost. So:
-
-- **Export** (v1): one encrypted `.applycator` archive (SQLite dump + files), saved wherever you choose (Files, Google Drive app, USB). Optional automatic weekly export with a reminder.
-- **Import** (v1): restore from an archive. This is also how you move to the desktop app later.
-- Android's built-in auto-backup is **disabled** for the database (it's not encrypted end-to-end under our control); the export replaces it.
-- **Sync** (later, D5): options to evaluate then: file-based sync of encrypted archives (Drive/Syncthing), or a small self-hosted sync server.
+- **Phase 1: no backup or export.** Accepted risk: if the phone is lost, reset, or the app is uninstalled, the data is gone.
+- Android auto-backup is **disabled** for the app (decision to revisit; it has a 25 MB limit and we'd have no control over the encryption).
+- **Later:** encrypted export/import archive (needed anyway to move data to the desktop app), then sync (D5).
+- To make this easy to add: keep all data in one SQLite file + one files folder, and give every row a stable ID (UUID) and `updated_at`.
 
 ## 3. Repository layout (planned)
 
@@ -158,13 +156,13 @@ See [JOB_SOURCES.md](JOB_SOURCES.md). The phone fetches directly using native HT
 **Phase 1: standalone (no AI)**
 
 1. Monorepo skeleton, storage + migrations, service interfaces, Android shell running on the S23
-2. Backup export/import, settings, app lock
+2. Settings, app lock
 3. Vault: documents, entry forms, CV import helper (local PDF text extraction with pdf.js), quick capture Inbox, answer bank
 4. Companies + applications, ATS adapters, posting archive, non-AI posting parser, share target
 5. Requirements review + evidence linking, "To submit" checklist, writing workspace (editor, length counter, versions + compare, submitted snapshots, context panel, export)
 6. Status pipeline, timeline, tasks, notes, contacts, resources
 7. Interviews + question log, calendar integration
-8. Reminders, Today view, email templates, board/list/calendar views, stats, full-text search (SQLite FTS5)
+8. Reminders, "Needs attention" strip, two-tab navigation, email templates, board/list/calendar views, stats, full-text search (SQLite FTS5)
 
 **Phase 2–3: AI**: `packages/ai` (Mistral), then email routing (EMAIL.md). **Later:** desktop build, sync.
 

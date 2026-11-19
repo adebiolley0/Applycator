@@ -150,7 +150,7 @@ Each round is a record:
 - Sent messages are logged on the timeline (manual "mark as sent").
 - Email routing/ingestion: Phase 3 (see EMAIL.md).
 
-### 2.7 Reminders & Today view
+### 2.7 Reminders & "Needs attention"
 
 Rule-based, configurable reminders (local notifications):
 
@@ -161,9 +161,22 @@ Rule-based, configurable reminders (local notifications):
 - No activity for 30 days → mark Ghosted?
 - Task due dates
 
-**Today view** (home screen on the phone): overdue / today / upcoming, grouped by application.
+**Needs attention** strip at the top of the Applications screen: overdue / today / upcoming items (deadlines, follow-ups, interviews, tasks), each linking to its application. Collapsible.
 
-### 2.8 Overview & insights
+### 2.8 Navigation (phone)
+
+Two bottom tabs only:
+
+| Tab | Contains |
+|---|---|
+| **Applications** (home) | "Needs attention" strip · list / board toggle with filters · companies (filter or grouped view) · **+** new application |
+| **Vault** | Entries (by type) · Documents · Answer bank · Inbox (quick captures) |
+
+- **Interviews live inside each application** (Interviews tab); there is no separate Interviews screen. The cross-application interview question log is reachable from search.
+- Global search and Settings: icons in the top bar.
+- Share sheet → "New application" or "Add to vault".
+
+### 2.9 Overview & insights
 
 - Pipeline board (columns by status) and list view with filters/sort (status, priority, company, date, tag)
 - Calendar view (interviews, deadlines, follow-ups)
@@ -176,10 +189,9 @@ Rule-based, configurable reminders (local notifications):
 
 ### Flow A: Onboarding
 
-1. Set up backup location (export reminder)
-2. Upload CV PDF → CV import helper → create first entries
-3. Fill logistics (work authorisation, notice period, links)
-4. Optional: add past cover letters / documents, seed the answer bank
+1. Upload CV PDF → CV import helper → create first entries
+2. Fill logistics (work authorisation, notice period, links)
+3. Optional: add past cover letters / documents, seed the answer bank
 
 ### Flow B: Kickstart an application
 
@@ -208,7 +220,7 @@ Rule-based, configurable reminders (local notifications):
 
 - Status changes from the board or the application; each change is logged on the timeline
 - Interviews added, prepared, debriefed
-- Reminders and the Today view drive what you do next
+- Reminders and the "Needs attention" strip drive what you do next
 
 ---
 
@@ -253,4 +265,6 @@ AI provider: Mistral (see ARCHITECTURE.md §5).
 - [x] Writing workspace is a core Phase 1 feature (§2.4)
 - [x] Cover letter export: simple clean layout (no custom template)
 - [x] Sharing drafts with others for feedback: not in v1
+- [x] Navigation: two tabs (Applications, Vault); interviews inside applications
+- [x] No backup/export in Phase 1 (accepted risk: data lost if phone lost or app uninstalled)
 - [ ] Interview types: refine later
