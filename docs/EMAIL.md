@@ -29,10 +29,13 @@ Rules are **dynamic**: they're created, updated and removed as applications are 
 
 ### Delivery: how mail reaches Applycator
 
-**Option A: Gmail filter that forwards mail (recommended for v1.5)**
+v1 is local-only (no server), so Applycator can't receive mail itself. Instead, mail is forwarded to a **dedicated mailbox** (e.g. a new `you.applycator@gmail.com` account) that only ever holds job mail. The app on your phone reads **that mailbox only**, so reading all of it is fine.
 
-- One-time setup: add Applycator's ingest address (e.g. `ingest-<random>@<applycator-domain>`) as a verified forwarding address in Gmail.
-- For each application, a Gmail filter with the rule above and the action *forward to ingest address* (and optionally *apply label "Applycator/<Company>"*).
+**Option A: Gmail filter that forwards mail to the dedicated mailbox (recommended for v1.5)**
+
+- One-time setup: create the dedicated mailbox, and add it as a verified forwarding address in your main Gmail. Connect Applycator to the **dedicated** account (Gmail API read access on that account only, or IMAP).
+- For each application, a filter in your **main** Gmail with the rule above and the action *forward to the dedicated mailbox* (and optionally *apply label "Applycator/<Company>"*).
+- The app checks the dedicated mailbox when opened and periodically in the background (Android background work), and stores matched emails locally.
 - **How the filter is created:**
   - **A1, assisted (no Google permissions):** the app shows the exact filter query and a "copy + open Gmail filter settings" button. You paste it in. Takes about 20 s per company. Zero access to your mailbox.
   - **A2, automatic:** the app asks only for Gmail *settings* permission (`gmail.settings.basic`, maybe also `gmail.settings.sharing` for the forward action, *to verify*) and creates, updates and deletes filters through `users.settings.filters`. These permissions let the app manage filters, **not read messages**. Caveat: Google classes these as restricted/sensitive scopes. That's fine for personal use (your own Google Cloud project in "testing" mode, you as the test user, re-consent occasionally), but a public release would need Google's verification process.
@@ -40,12 +43,12 @@ Rules are **dynamic**: they're created, updated and removed as applications are 
 
 **Option B: your own domain (cleanest, if you have one)**
 
-- Use `example-1a2b@apply.yourdomain.com` on application forms. An email-routing service (e.g. Cloudflare Email Routing → Worker) delivers mail to Applycator **and** forwards a copy to your Gmail.
+- Use `example-1a2b@apply.yourdomain.com` on application forms. The domain's email routing sends a copy to the dedicated mailbox **and** to your Gmail. Not planned for v1 (no domain), kept as an option.
 - Works without plus addressing (some forms reject `+`), and each application gets its own address. Gmail is never touched.
 
 **Option C: manual forward**
 
-- A recruiter writes to your normal address from an unknown domain: forward it to the ingest address and Applycator matches it. One tap from the Gmail app.
+- A recruiter writes to your normal address from an unknown domain: forward it to the dedicated mailbox and Applycator matches it. One tap from the Gmail app.
 
 ### Matching an incoming email to an application
 
@@ -75,7 +78,8 @@ In order of priority:
 
 | Applycator can… | A1 | A2 | B |
 |---|---|---|---|
-| Read your inbox | ✗ | ✗ | ✗ |
+| Read your main inbox | ✗ | ✗ | ✗ |
+| Read the dedicated job mailbox | ✓ | ✓ | ✓ |
 | See mail you routed to it | ✓ | ✓ | ✓ |
 | Change your Gmail settings | ✗ | filters only | ✗ |
 | Send mail as you | ✗ | ✗ | ✗ |

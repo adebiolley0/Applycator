@@ -153,7 +153,7 @@ Rules: no unsupported claims; flag anything stretched; respect character limits;
 - Cover letter + form-answer drafts; CV tailoring report
 - Status pipeline, timeline, notes, resources, contacts
 - Follow-up reminders + email drafts (open in your own mail client)
-- Desktop + Android, synced
+- Android (Galaxy S23), **local-only**: all data on the device, encrypted export/import for backup
 
 **Out (later):**
 
@@ -163,16 +163,19 @@ Rules: no unsupported claims; flag anything stretched; respect character limits;
 - Job discovery / alerts from saved companies' boards
 - Analytics (response rate per CV version, time-to-response)
 - Multi-language
+- Desktop app (same codebase, Tauri) and sync between devices
 - Multi-user / public release
 
 ## 7. Scale assumptions
 
 - About 30 active applications, growing to a few hundred over time
 - Vault: a few hundred entries, tens of documents
-- Single user at first; the data model is multi-user ready (every row has `user_id`)
+- Single user, single device in v1
 
-## 8. Open questions
+## 8. Decisions & open questions
 
-- [ ] Hosting/budget preference for the backend (Supabase cloud free tier vs self-host)
-- [ ] Custom domain for email routing? (see EMAIL.md, option B)
-- [ ] Which AI provider/model tier to start with, plus a monthly budget cap
+- [x] v1 is local-only: no backend, data on device
+- [x] No custom domain: email uses a dedicated forwarding mailbox (EMAIL.md)
+- [x] AI provider: Mistral
+- [ ] v1 device: Android only? (proposed)
+- [ ] Monthly AI budget cap

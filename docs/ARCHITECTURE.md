@@ -1,110 +1,126 @@
 # Applycator: Architecture
 
-## 1. Decision: one TypeScript/React codebase, three wrappers
+## 0. Decisions so far
 
-**Context.** The app must run on Android (Galaxy S23) and desktop (preferred), and later on the web. It works mostly with documents: rendering PDFs, viewing diffs, editing rich text. Data must sync between devices.
+| # | Decision | Status |
+|---|---|---|
+| D1 | One React + TypeScript codebase; Capacitor (Android), Tauri (desktop, later) | Accepted |
+| D2 | **v1 is local-only: all data stays on the device, no backend, no account** | Accepted |
+| D3 | AI provider: **Mistral** (La Plateforme API) | Accepted |
+| D4 | v1 runs on one device: Android (Galaxy S23); desktop is a later build of the same code | Proposed |
+| D5 | Sync between devices: later, as encrypted export/import first, then optional sync | Proposed |
 
-**Options considered.**
+## 1. Stack decision (D1)
+
+**Context.** The app must run on Android (Galaxy S23) first, with desktop (preferred) and web later. It works mostly with documents: rendering PDFs, viewing diffs, editing rich text.
 
 | Option | Android | Desktop | Document UI | Code sharing | Verdict |
 |---|---|---|---|---|---|
 | Kotlin native | ★★★ | ✗ | ★★ | none | Rejected: no desktop |
 | React Native (+ RN Windows/macOS) | ★★★ | ★ (no Linux, separate projects) | ★★ | ~70–90% | Rejected: weak desktop support |
 | Flutter | ★★★ | ★★ | ★ (weak PDF/rich text) | ~95% | Good alternative if a native phone feel becomes a priority |
-| Kotlin/Compose Multiplatform | ★★★ | ★★ | ★ | ~90% | Smaller ecosystem for docs |
-| **React + TS core, Tauri (desktop) + Capacitor (Android)** | ★★ | ★★★ | ★★★ | ~100% | **Chosen** |
+| Kotlin/Compose Multiplatform | ★★★ | ★★ | ★ | ~90% | Smaller ecosystem for documents |
+| **React + TS core, Capacitor (Android) + Tauri (desktop)** | ★★ | ★★★ | ★★★ | ~100% | **Chosen** |
 
-**Decision.** A single React + TypeScript app (Vite).
+**Consequences.** + The UI is written once. + Strongest tools for documents and PDFs. + Adding desktop later is a new wrapper, not a rewrite. − The phone UI is a web view, so it feels slightly less native (acceptable).
 
-- **Desktop:** Tauri 2 (small native binary for Windows/macOS/Linux)
-- **Android:** Capacitor (registers as an Android share target, sends notifications, uses the file picker)
-- **Web:** the same build, deployed as a website
-
-**Consequences.** + The UI is written once, and TypeScript is shared with the backend. + Strongest tools for documents and PDFs. − The phone UI is a web view, so it feels slightly less native (acceptable for this app). − Two wrapper projects to maintain (both small).
-
-## 2. System overview
+## 2. Local-only architecture (D2)
 
 ```
-┌──────────────── Clients (same React app) ────────────────┐
-│  Desktop (Tauri)     Android (Capacitor)      Web         │
-│  - local cache (IndexedDB / SQLite) for offline reading   │
-└───────────────┬───────────────────────────────────────────┘
-                │ HTTPS (Supabase client + REST)
-┌───────────────▼─────────────── Backend ───────────────────┐
-│ Supabase                                                   │
-│  - Postgres (+ Row Level Security, pgvector)               │
-│  - Auth (email magic link / Google)                        │
-│  - Storage (documents, posting snapshots, attachments)     │
-│  - Edge Functions (TypeScript):                            │
-│      fetch-company   detect domains, ATS, company info     │
-│      fetch-posting   ATS adapter → snapshot                │
-│      ai-*            extraction, analysis, matching, draft │
-│      email-ingest    receives routed mail (see EMAIL.md)   │
-│      reminders       scheduled follow-up checks (cron)     │
-└───────────────┬───────────────────────────────────────────┘
-                │
-       ┌────────▼────────┐   ┌─────────────────────┐
-       │  LLM API        │   │ Job boards / ATS     │
-       │ (key only on    │   │ public APIs + HTML   │
-       │  backend)       │   └─────────────────────┘
-       └─────────────────┘
+┌──────────────────────── Android app (Capacitor) ────────────────────────┐
+│  React UI                                                               │
+│    │                                                                    │
+│  packages/core  (domain logic, status machine, zod schemas)             │
+│    │                                                                    │
+│  Platform services (interfaces, so desktop can plug in its own later)   │
+│    ├─ Storage     SQLite (@capacitor-community/sqlite), encrypted       │
+│    ├─ Files       app-private storage (documents, snapshots, exports)   │
+│    ├─ Secrets     Android Keystore (Mistral API key, OAuth tokens)      │
+│    ├─ HTTP        native HTTP (CapacitorHttp) → no CORS limits on fetch │
+│    ├─ Notify      local notifications (reminders, follow-ups)           │
+│    └─ Share       Android share target (links, text, images, PDFs)      │
+└──────────┬──────────────────────────────┬───────────────────────────────┘
+           │ HTTPS                         │ HTTPS
+   ┌───────▼────────┐             ┌───────▼─────────────────┐
+   │ Mistral API    │             │ Job boards / ATS APIs   │
+   │ (only the data │             │ company websites        │
+   │  for one task) │             │ (Gmail API, v1.5)       │
+   └────────────────┘             └─────────────────────────┘
 ```
 
-Why a backend from day one: sync between phone and desktop, **the API key never sits on a device**, scraping avoids browser CORS restrictions, email ingestion needs a server, and scheduled reminders need one too.
+What "local-only" means precisely:
+
+- **Stored only on the device:** vault, documents, applications, emails, drafts, settings.
+- **Sent out, per task:** the posting/document being processed and the vault entries **retrieved for that task**, sent to Mistral. Never the whole vault in one call, and "logistics" entries (salary etc.) only when a question asks for them.
+- **Nothing else:** no Applycator server, no analytics, no account.
+- To check: Mistral's API data-retention and training settings (opt out of training if offered).
+
+**Platform services are interfaces** (`StorageService`, `SecretStore`, `HttpClient`, `Notifier`…), so the Tauri desktop build later swaps in its own versions (SQLite through Tauri, OS keychain) without touching the app logic.
+
+### Backup & moving data (important when there's no cloud)
+
+If the phone is lost and there's no backup, everything is lost. So:
+
+- **Export** (v1): one encrypted `.applycator` archive (SQLite dump + files), saved wherever you choose (Files, Google Drive app, USB). Optional automatic weekly export with a reminder.
+- **Import** (v1): restore from an archive. This is also how you move to the desktop app later.
+- Android's built-in auto-backup is **disabled** for the database (it's not encrypted end-to-end under our control); the export replaces it.
+- **Sync** (later, D5): options to evaluate then: file-based sync of encrypted archives (Drive/Syncthing), or a small self-hosted sync server.
 
 ## 3. Repository layout (planned)
 
 ```
 apps/
   client/            React + Vite app (all UI)
-  desktop/           Tauri shell
   android/           Capacitor shell
+  desktop/           Tauri shell (later)
 packages/
-  core/              shared types, zod schemas, domain logic (status machine, matching)
+  core/              types, zod schemas, domain logic, service interfaces
+  storage/           SQLite schema, migrations, repositories
   ats-adapters/      Greenhouse, Lever, Ashby, Workday, … → normalised Posting
-  ai/                prompts, output schemas, evaluation fixtures
-supabase/
-  migrations/        SQL schema
-  functions/         edge functions
+  ai/                Mistral client, prompts, output schemas, eval fixtures
+  email/             routing rules, matching (v1.5)
 docs/
 ```
 
-Tooling: pnpm workspaces, TypeScript strict, zod for all API/AI boundaries, Vitest, Playwright for the web build.
+Tooling: pnpm workspaces, TypeScript strict, zod for all boundaries, Vitest. Logic packages run in Node, so they can be tested without a phone.
 
-## 4. Data model (v1)
+## 4. Data model (v1, SQLite)
 
 ```
-users ─┬─< documents            (file, kind: cv|cover_letter|diploma|other, version, extracted_text)
-       ├─< vault_entries        (type, title, body, data jsonb, tags[], dates,
-       │                         confidence: ai|confirmed, visibility, embedding vector)
-       │      └─< entry_sources (entry_id, document_id | answer_id, span)
-       ├─< companies            (name, website, careers_url, domains[], ats, ats_board_token,
-       │                         info jsonb, email_tag)
-       │      └─< applications  (company_id, title, job_url, status, deadline,
-       │                         applied_at, email_tag, priority)
-       │             ├─ posting_snapshots   (raw_html, text, normalised jsonb, fetched_at)
-       │             ├─< requirements       (kind: must|nice|responsibility|logistics, text)
-       │             ├─< input_items        (kind: cv|cover_letter|question|file|test, label,
-       │             │                       required, char_limit, status)
-       │             ├─< matches            (requirement_id, entry_id, strength, rationale)
-       │             ├─< gap_questions      (requirement_id, question, answer, answered_at,
-       │             │                       created_entry_id)
-       │             ├─< drafts             (kind, input_item_id?, version, content,
-       │             │                       claims jsonb [{text, entry_ids[]}])
-       │             ├─< resources          (file | url | note)
-       │             ├─< contacts           (name, role, email, linkedin, notes)
-       │             ├─< emails             (from, to, subject, body, thread_key, received_at)
-       │             └─< events             (type, at, payload) ← timeline + reminders
-       └─< settings             (email routing, AI prefs, follow-up rules)
+documents            (id, file_path, kind: cv|cover_letter|diploma|other, version, extracted_md, created_at)
+vault_entries        (id, type, title, body, data json, tags json, start/end dates,
+                      confidence: ai|confirmed, visibility, embedding blob)
+entry_sources        (entry_id, document_id | gap_question_id | capture_id, span)
+companies            (id, name, website, careers_url, domains json, ats, ats_board_token,
+                      info json, slug)
+applications         (id, company_id, title, job_url, status, deadline, applied_at,
+                      email_tag, priority)
+posting_snapshots    (application_id, raw_path, text, normalised json, fetched_at)
+requirements         (application_id, kind: must|nice|responsibility|logistics, text)
+input_items          (application_id, kind: cv|cover_letter|question|file|test, label,
+                      required, char_limit, status)
+matches              (requirement_id, entry_id, strength, rationale)
+gap_questions        (application_id, requirement_id, question, answer, answered_at, created_entry_id)
+drafts               (application_id, kind, input_item_id?, version, content, claims json)
+resources            (application_id, kind: file|url|note, value)
+contacts             (company_id, application_id?, name, role, email, linkedin, notes)
+emails               (application_id?, from, to, subject, body, thread_key, received_at)   -- v1.5
+events               (application_id, type, at, payload json, notify_at?)                 -- timeline + reminders
+settings             (key, value)
 ```
 
-- Every table has `user_id` and RLS (`user_id = auth.uid()`), so it's multi-user ready.
-- `pgvector` embeddings on vault entries: retrieval narrows the vault to the relevant entries before AI calls.
-- Status changes are validated by a small state machine in `packages/core`.
+- No `user_id`: one user, one device. Adding users later is a migration problem we accept.
+- Embeddings: `mistral-embed` vectors stored as blobs; with a few hundred entries a simple in-memory cosine search is fast enough (no vector database).
+- Status changes are validated by a state machine in `packages/core`.
 
-## 5. AI pipeline
+## 5. AI pipeline (Mistral, D3)
 
-All AI calls go through backend functions, and every input and output is checked against **zod schemas** (structured JSON output).
+| Task | Model (alias; check current names at implementation) | Why |
+|---|---|---|
+| CV / document / screenshot → text + structure | `mistral-ocr-latest` (OCR, with structured "document annotation" output) | Handles PDF layouts (LaTeX/Word) and screenshots of postings |
+| Entry extraction, posting analysis, email classification, claim checking | `mistral-small-latest` | Cheap, fast, structured JSON |
+| Matching, gap questions, cover letters, answers, emails | `mistral-large-latest` (or `mistral-medium-latest`, decided in evaluation) | Quality of reasoning and writing |
+| Retrieval | `mistral-embed` | Vault search per requirement |
 
 ```
 Posting snapshot ──► analyse ──► requirements + input_items + deadline
@@ -120,29 +136,30 @@ Vault (top-k retrieval per requirement)┤
                           checker pass: every claim → ≥1 entry_id, else flagged
 ```
 
-- **Linked sources:** draft output is a list of `{text, entry_ids[]}` claims. A second, cheap "checker" pass flags claims with no source or claims that stretch the source.
-- **Model tiers:** a fast/cheap model for extraction, classification and checking; a strong model for matching and writing.
-- **Caching:** reuse prompt prefixes (vault summary, posting) across calls for the same application.
-- **Evaluation:** `packages/ai/fixtures/`: real anonymised postings + a sample vault, with snapshot tests on the extracted requirements.
-- **Privacy:** only the entries retrieved for a call are sent, never the whole vault; "logistics" entries are only sent when a question asks for them.
+- All outputs use JSON mode / JSON schema and are checked with zod; on invalid output, retry once with the validation error.
+- **AI provider interface** (`AiProvider`) in `packages/ai`, so switching or adding a provider later stays contained.
+- **Cost control:** a token counter per call, a monthly budget setting, and a warning when 80% is reached. Cost per application is shown.
+- **Evaluation:** fixtures of real postings + a sample vault in `packages/ai/fixtures/`, with snapshot tests on extraction.
 
 ## 6. Job posting retrieval
 
-See [JOB_SOURCES.md](JOB_SOURCES.md). Summary: detect the ATS from the URL → call its public JSON API when one exists → otherwise use generic HTML extraction (JSON-LD `JobPosting`, then readability) → otherwise the user pastes the text or shares a screenshot (OCR). The raw source is always archived.
+See [JOB_SOURCES.md](JOB_SOURCES.md). The phone fetches directly using native HTTP, so there are no browser CORS limits. Fallbacks: share sheet text, screenshot → Mistral OCR.
 
 ## 7. Security & privacy
 
-- All data stays in your own Supabase project; RLS on every table.
-- LLM API key and email credentials only on the backend.
-- Email: the app never gets read access to the whole inbox (see EMAIL.md).
-- Export everything (JSON + files) and delete-everything are available from day one.
+- SQLite database encrypted at rest; key in Android Keystore.
+- Mistral API key entered once in settings, stored in Keystore, never logged.
+- Optional app lock (biometric) on open.
+- Export is encrypted with a passphrase you choose.
+- Email: never reads your main inbox (see EMAIL.md).
 
 ## 8. Build order
 
-1. Monorepo skeleton, Supabase schema + auth, client shell (desktop + Android builds working)
-2. Vault: upload, extraction, entry editing, quick capture
-3. Company + application creation, ATS adapters, posting archive
-4. Analysis, match matrix, gap questions
-5. Drafts (cover letter, answers, CV report) with linked sources
-6. Pipeline, timeline, reminders, follow-up drafts
-7. Email routing (v1.5)
+1. Monorepo skeleton, storage + migrations, service interfaces, Android shell running on the S23
+2. Settings (API key, budget), backup export/import
+3. Vault: document upload → OCR → entry extraction, entry editing, quick capture
+4. Company + application creation, ATS adapters, posting archive, share target
+5. Analysis, match matrix, gap questions
+6. Drafts (cover letter, answers, CV report) with linked sources
+7. Pipeline, timeline, local reminders, follow-up drafts
+8. Email routing (v1.5) · Desktop build (v2)
