@@ -1,0 +1,233 @@
+import { useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import type { Application, Contact, Note, Resource, Task, TimelineEvent } from '../core/types';
+import { fmtDate, nowIso, uid } from '../core/domain';
+import { saveOrShare } from '../core/export';
+import { AutoTextarea, Empty, Sheet, TextArea, TextInput, useDraft } from './common';
+
+export function TasksTab({ app }: { app: Application }) {
+  const tasks = useLiveQuery(() => db.tasks.where('applicationId').equals(app.id).toArray(), [app.id], [] as Task[]);
+  const [text, setText] = useState('');
+  const [due, setDue] = useState('');
+  const sorted = [...tasks].sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? '9').localeCompare(b.due ?? '9'));
+
+  async function add() {
+    if (!text.trim()) return;
+    await db.tasks.add({ id: uid(), applicationId: app.id, text: text.trim(), due: due || undefined, done: false, createdAt: nowIso() });
+    setText('');
+    setDue('');
+  }
+
+  return (
+    <div>
+      <div className="row">
+        <input className="grow" value={text} placeholder="e.g. Ask Alex for a referral" aria-label="New task" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+      </div>
+      <div className="row" style={{ marginTop: 8, marginBottom: 12 }}>
+        <input type="date" aria-label="Due date" value={due} onChange={(e) => setDue(e.target.value)} />
+        <button className="btn btn-primary" onClick={add} disabled={!text.trim()}>
+          Add task
+        </button>
+      </div>
+      {tasks.length === 0 && <Empty title="No tasks">Your own to-dos for this application, with optional due dates.</Empty>}
+      {sorted.map((t) => (
+        <div key={t.id} className="check-row">
+          <input type="checkbox" checked={t.done} aria-label={t.text} onChange={() => db.tasks.update(t.id, { done: !t.done })} />
+          <span className={`grow ${t.done ? 'done' : ''}`}>
+            {t.text}
+            {t.due && <span className="card-meta" style={{ display: 'block' }}>Due {fmtDate(t.due)}</span>}
+          </span>
+          <button className="icon-btn" aria-label="Delete task" onClick={() => db.tasks.delete(t.id)}>
+            ✕
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function NotesTab({ app }: { app: Application }) {
+  const notes = useLiveQuery(() => db.notes.where('applicationId').equals(app.id).toArray(), [app.id], [] as Note[]);
+  const [text, setText] = useState('');
+  const sorted = [...notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  async function add() {
+    if (!text.trim()) return;
+    await db.notes.add({ id: uid(), applicationId: app.id, text: text.trim(), createdAt: nowIso() });
+    setText('');
+  }
+
+  return (
+    <div>
+      <AutoTextarea value={text} onChange={setText} minRows={3} placeholder="Write a note…" ariaLabel="New note" />
+      <button className="btn btn-primary btn-block" style={{ margin: '8px 0 12px' }} onClick={add} disabled={!text.trim()}>
+        Add note
+      </button>
+      {notes.length === 0 && <Empty title="No notes yet" />}
+      <div className="list">
+        {sorted.map((n) => (
+          <div key={n.id} className="card">
+            <div className="spread">
+              <span className="card-meta">{fmtDate(n.createdAt, true)}</span>
+              <button className="icon-btn" aria-label="Delete note" onClick={() => confirm('Delete this note?') && db.notes.delete(n.id)}>
+                ✕
+              </button>
+            </div>
+            <div className="pre">{n.text}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const blankContact = (app: Application): Contact => ({
+  id: uid(),
+  companyId: app.companyId,
+  applicationId: app.id,
+  name: '',
+  role: '',
+  email: '',
+  linkedin: '',
+  notes: '',
+});
+
+export function PeopleTab({ app }: { app: Application }) {
+  const contacts = useLiveQuery(() => db.contacts.where('companyId').equals(app.companyId).toArray(), [app.companyId], [] as Contact[]);
+  const [editing, setEditing] = useState<Contact>();
+  return (
+    <div>
+      {contacts.length === 0 && <Empty title="No contacts yet">Recruiters, hiring managers, people who referred you. Contacts are shared across this company’s applications.</Empty>}
+      <div className="list">
+        {contacts.map((c) => (
+          <button key={c.id} className="card" onClick={() => setEditing(c)}>
+            <div className="card-title">{c.name || 'Unnamed'}</div>
+            <div className="card-meta">{[c.role, c.email].filter(Boolean).join(' · ')}</div>
+          </button>
+        ))}
+      </div>
+      <button className="btn btn-block" style={{ marginTop: 12 }} onClick={() => setEditing(blankContact(app))}>
+        ＋ Add contact
+      </button>
+      {editing && <ContactSheet key={editing.id} initial={editing} isNew={!contacts.some((c) => c.id === editing.id)} onClose={() => setEditing(undefined)} />}
+    </div>
+  );
+}
+
+function ContactSheet(props: { initial: Contact; isNew: boolean; onClose: () => void }) {
+  const [c, patch] = useDraft(props.initial);
+  return (
+    <Sheet title={props.isNew ? 'Add contact' : 'Contact'} onClose={props.onClose}>
+      <TextInput label="Name" value={c.name} onChange={(name) => patch({ name })} autoFocus={props.isNew} />
+      <TextInput label="Role" value={c.role} onChange={(role) => patch({ role })} placeholder="Recruiter, hiring manager…" />
+      <TextInput label="Email" type="email" value={c.email} onChange={(email) => patch({ email })} />
+      <TextInput label="LinkedIn" type="url" value={c.linkedin} onChange={(linkedin) => patch({ linkedin })} />
+      <TextArea label="Notes" value={c.notes} onChange={(notes) => patch({ notes })} />
+      <div className="row">
+        <button
+          className="btn btn-primary grow"
+          disabled={!c.name.trim()}
+          onClick={async () => {
+            await db.contacts.put(c);
+            props.onClose();
+          }}
+        >
+          Save
+        </button>
+        {!props.isNew && (
+          <button
+            className="btn btn-danger"
+            onClick={async () => {
+              if (!confirm('Delete this contact?')) return;
+              await db.contacts.delete(c.id);
+              props.onClose();
+            }}
+          >
+            Delete
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+export function ResourcesTab({ app }: { app: Application }) {
+  const resources = useLiveQuery(() => db.resources.where('applicationId').equals(app.id).toArray(), [app.id], [] as Resource[]);
+  const [label, setLabel] = useState('');
+  const [url, setUrl] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function addLink() {
+    if (!url.trim()) return;
+    await db.resources.add({ id: uid(), applicationId: app.id, kind: 'url', label: label.trim() || url.trim(), value: url.trim(), createdAt: nowIso() });
+    setLabel('');
+    setUrl('');
+  }
+
+  async function addFiles(files: FileList | null) {
+    for (const file of Array.from(files ?? [])) {
+      await db.resources.add({ id: uid(), applicationId: app.id, kind: 'file', label: file.name, value: file.type, blob: file, createdAt: nowIso() });
+    }
+    if (fileInput.current) fileInput.current.value = '';
+  }
+
+  return (
+    <div>
+      {resources.length === 0 && <Empty title="No files or links yet">Keep anything related to this application here: files you sent, research links, the take-home brief.</Empty>}
+      <div className="list">
+        {resources.map((r) => (
+          <div key={r.id} className="card">
+            <div className="spread">
+              <span className="grow">
+                {r.kind === 'url' ? (
+                  <a href={r.value} target="_blank" rel="noreferrer">
+                    {r.label}
+                  </a>
+                ) : (
+                  <button className="btn btn-small" onClick={() => r.blob && saveOrShare(r.label, r.blob)}>
+                    {r.label}
+                  </button>
+                )}
+                <span className="card-meta" style={{ display: 'block' }}>
+                  {r.kind === 'url' ? 'Link' : 'File'} · added {fmtDate(r.createdAt)}
+                </span>
+              </span>
+              <button className="icon-btn" aria-label={`Delete ${r.label}`} onClick={() => confirm('Delete this item?') && db.resources.delete(r.id)}>
+                ✕
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <h3>Add a link</h3>
+      <TextInput label="Link" type="url" value={url} onChange={setUrl} placeholder="https://…" />
+      <TextInput label="Label (optional)" value={label} onChange={setLabel} />
+      <div className="row-wrap">
+        <button className="btn btn-primary" onClick={addLink} disabled={!url.trim()}>
+          Add link
+        </button>
+        <button className="btn" onClick={() => fileInput.current?.click()}>
+          Add files
+        </button>
+        <input ref={fileInput} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+      </div>
+    </div>
+  );
+}
+
+export function TimelineTab({ app }: { app: Application }) {
+  const events = useLiveQuery(() => db.events.where('applicationId').equals(app.id).toArray(), [app.id], [] as TimelineEvent[]);
+  const sorted = [...events].sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <div>
+      {sorted.length === 0 && <Empty title="Nothing has happened yet" />}
+      {sorted.map((e) => (
+        <div key={e.id} className="timeline-item">
+          <time>{fmtDate(e.at, true)}</time>
+          <span>{e.text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

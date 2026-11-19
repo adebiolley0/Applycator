@@ -1,0 +1,155 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import type { Application, Company } from '../core/types';
+import { ATS_LABELS, detectAts, fetchPosting, type NormalisedPosting } from '../core/ats';
+import { fmtDate, statusLabel } from '../core/domain';
+import { createApplication } from '../actions';
+import { TextArea, TextInput, TopBar } from './common';
+
+const firstUrl = (s: string) => s.match(/https?:\/\/\S+/)?.[0] ?? '';
+
+export function NewApplicationPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const shared = params.get('shared') ?? '';
+  const companies = useLiveQuery(() => db.companies.toArray(), [], [] as Company[]);
+  const apps = useLiveQuery(() => db.applications.toArray(), [], [] as Application[]);
+
+  const [companyName, setCompanyName] = useState('');
+  const [website, setWebsite] = useState('');
+  const [careersUrl, setCareersUrl] = useState('');
+  const [jobUrl, setJobUrl] = useState(firstUrl(shared));
+  const [title, setTitle] = useState('');
+  const [pastedText, setPastedText] = useState(firstUrl(shared) ? '' : shared);
+  const [showPaste, setShowPaste] = useState(Boolean(shared && !firstUrl(shared)));
+  const [posting, setPosting] = useState<NormalisedPosting>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const existing = companies.find((c) => c.name.trim().toLowerCase() === companyName.trim().toLowerCase());
+  const previous = existing ? apps.filter((a) => a.companyId === existing.id) : [];
+  const sameJob = jobUrl.trim() ? apps.find((a) => a.jobUrl === jobUrl.trim()) : undefined;
+  const ats = detectAts(jobUrl || careersUrl).ats;
+
+  useEffect(() => {
+    setPosting(undefined);
+    setError('');
+  }, [jobUrl]);
+
+  async function read() {
+    setBusy(true);
+    setError('');
+    try {
+      const p = await fetchPosting(jobUrl);
+      setPosting(p);
+      if (!title.trim()) setTitle(p.title);
+      if (!companyName.trim()) setCompanyName(p.company);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(
+        /Failed to fetch|NetworkError|Load failed/i.test(msg)
+          ? 'Could not reach the job page from here. Paste the job text below instead.'
+          : msg,
+      );
+      setShowPaste(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function create() {
+    setBusy(true);
+    try {
+      const id = await createApplication({
+        companyId: existing?.id,
+        companyName,
+        website,
+        careersUrl,
+        jobUrl,
+        title,
+        posting,
+        pastedText,
+      });
+      navigate(`/app/${id}?tab=requirements`, { replace: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canCreate = Boolean(companyName.trim() || posting?.company) && Boolean(title.trim() || posting?.title);
+
+  return (
+    <>
+      <TopBar title="New application" back="/" />
+      <main className="page no-tabs">
+        <h3>Job</h3>
+        <TextInput
+          label="Job posting link"
+          type="url"
+          value={jobUrl}
+          onChange={setJobUrl}
+          placeholder="https://…"
+          hint={ats !== 'unknown' ? `Recognised: ${ATS_LABELS[ats]}` : 'Greenhouse, Lever and Ashby links are read automatically; other pages are read when possible.'}
+        />
+        {sameJob && <div className="notice">You already have an application for this link: {sameJob.title} ({statusLabel(sameJob.status)}).</div>}
+        <div className="row-wrap" style={{ marginBottom: 12 }}>
+          <button className="btn" disabled={!jobUrl.trim() || busy} onClick={read}>
+            {busy ? 'Reading…' : posting ? 'Read again' : 'Read posting'}
+          </button>
+          <button className="btn" onClick={() => setShowPaste((v) => !v)}>
+            {showPaste ? 'Hide pasted text' : 'Paste job text instead'}
+          </button>
+        </div>
+        {error && <div className="notice notice-bad">{error}</div>}
+        {posting && (
+          <div className="notice notice-info">
+            Read from {ATS_LABELS[posting.ats]}: “{posting.title || 'untitled'}”
+            {posting.location ? `, ${posting.location}` : ''}. {posting.questions.length} form item
+            {posting.questions.length === 1 ? '' : 's'} found.
+          </div>
+        )}
+        {showPaste && !posting && (
+          <TextArea
+            label="Job text"
+            value={pastedText}
+            onChange={setPastedText}
+            rows={6}
+            placeholder="Paste the full job description here"
+          />
+        )}
+        <TextInput label="Role title" value={title} onChange={setTitle} />
+
+        <h3>Company</h3>
+        <label className="field">
+          <span className="field-label">Company name</span>
+          <input list="company-names" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+          <datalist id="company-names">
+            {companies.map((c) => (
+              <option key={c.id} value={c.name} />
+            ))}
+          </datalist>
+        </label>
+        {existing ? (
+          <div className="notice notice-info">
+            Existing company.{' '}
+            {previous.length
+              ? `You applied here before: ${previous.map((a) => `${a.title} (${statusLabel(a.status)}, ${fmtDate(a.createdAt)})`).join('; ')}.`
+              : 'No earlier applications.'}
+          </div>
+        ) : (
+          <>
+            <TextInput label="Company website" type="url" value={website} onChange={setWebsite} placeholder="https://example.com" />
+            <TextInput label="Careers page" type="url" value={careersUrl} onChange={setCareersUrl} placeholder="https://example.com/careers" />
+          </>
+        )}
+
+        <button className="btn btn-primary btn-block" disabled={!canCreate || busy} onClick={create}>
+          Create application
+        </button>
+        {!canCreate && <p className="muted small" style={{ marginTop: 8 }}>A role title and a company name are needed.</p>}
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,288 @@
+// End-to-end smoke test: drives the built app in a phone-sized browser.
+// Run with: npm run build && npm run e2e
+import { createRequire } from 'node:module';
+import { preview } from 'vite';
+import { jsPDF } from 'jspdf';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
+
+// Playwright is expected to be installed globally (NODE_PATH) or in the project.
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+
+const shots = process.env.SHOTS_DIR;
+const work = join(tmpdir(), `applycator-e2e-${Date.now()}`);
+mkdirSync(work, { recursive: true });
+if (shots) mkdirSync(shots, { recursive: true });
+
+const pdf = new jsPDF();
+pdf.text('Jane Doe', 20, 20);
+pdf.text('Senior Data Engineer at Initech (2021 - 2024)', 20, 30);
+pdf.text('Cut pipeline latency by 40 percent', 20, 40);
+const cvPath = join(work, 'jane-cv.pdf');
+writeFileSync(cvPath, Buffer.from(pdf.output('arraybuffer')));
+
+const JOB_TEXT = `Research Engineer
+
+What you'll do
+- Design and run large-scale experiments
+- Work with research scientists
+
+Requirements:
+- Strong Python skills
+- Experience with data pipelines
+
+Nice to have
+- Experience with JAX
+
+Benefits
+- Free lunch
+
+Apply by 3 March 2027`;
+
+const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'silent' });
+const browser = await chromium.launch();
+const context = await browser.newContext({ ...devices['Galaxy S9+'], acceptDownloads: true });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('dialog', (d) => d.accept());
+const shot = async (name) => shots && page.screenshot({ path: join(shots, `${name}.png`) });
+const step = async (name) => {
+  // No screen may scroll sideways on a phone.
+  const [content, viewport] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  assert.ok(content <= viewport, `${name}: page is wider than the screen (${content} > ${viewport})`);
+  console.log(`✓ ${name}`);
+};
+const base = 'http://localhost:4179/';
+// Autosave runs shortly after typing stops: wait for it to start, then to finish.
+const saved = async () => {
+  await page.getByText('Saving…').waitFor();
+  await page.getByText('Saved', { exact: true }).waitFor();
+};
+
+try {
+  await page.goto(base);
+  await page.getByText('No applications yet').waitFor();
+  await step('empty state');
+
+  // --- New application from pasted text
+  await page.getByRole('link', { name: /New application/ }).click();
+  await page.getByRole('button', { name: 'Paste job text instead' }).click();
+  await page.getByLabel('Job text').fill(JOB_TEXT);
+  await page.getByLabel('Role title').fill('Research Engineer');
+  await page.getByLabel('Company name').fill('Acme Labs');
+  await page.getByLabel('Company website').fill('https://www.acmelabs.example');
+  await page.getByRole('button', { name: 'Create application' }).click();
+  await page.locator('.req', { hasText: 'Strong Python skills' }).waitFor();
+  assert.equal(await page.locator('.req').count(), 5, 'five non-ignored requirements');
+  await page.getByRole('tab', { name: /Ignored/ }).click();
+  await page.getByText('Free lunch').waitFor();
+  await page.getByRole('tab', { name: /^All/ }).click();
+  await step('application created, requirements extracted and classified');
+  await shot('requirements');
+
+  // --- Overview: deadline was detected
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  assert.equal(await page.getByLabel('Deadline').inputValue(), '2027-03-03');
+  await step('deadline detected');
+
+  // --- Vault: upload CV, create an entry from selected text
+  await page.goto(`${base}#/vault?tab=documents`);
+  await page.locator('input[type=file]').setInputFiles(cvPath);
+  await page.getByRole('link', { name: /jane-cv\.pdf/ }).click();
+  await page.locator('#doc-text').getByText('Cut pipeline latency').waitFor();
+  await page.evaluate(() => {
+    const node = document.getElementById('doc-text').firstChild;
+    const at = node.textContent.indexOf('Cut pipeline latency by 40 percent');
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + 'Cut pipeline latency by 40 percent'.length);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  });
+  await page.getByRole('button', { name: 'Create entry from selection' }).click();
+  await page.getByRole('button', { name: 'Accomplishment' }).click();
+  assert.equal(await page.getByLabel('Title').inputValue(), 'Cut pipeline latency by 40 percent');
+  await page.getByLabel('Metric (e.g. −40% latency)').fill('-40% latency');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('1 entry created from this document').waitFor();
+  await step('CV uploaded, text extracted, entry created from selection');
+  await shot('document');
+
+  await page.goto(`${base}#/vault`);
+  await page.getByRole('button', { name: /Cut pipeline latency/ }).waitFor();
+  await shot('vault');
+
+  // --- Link evidence + strength
+  await page.goto(base);
+  await page.locator('a.card', { hasText: 'Research Engineer' }).click();
+  await page.getByRole('tab', { name: 'Requirements' }).click();
+  const req = page.locator('.req', { hasText: 'Experience with data pipelines' });
+  await req.getByRole('button', { name: 'Strong' }).click();
+  await req.getByRole('button', { name: /Evidence/ }).click();
+  await page.getByRole('dialog').getByRole('checkbox').click();
+  await page.getByRole('dialog').getByRole('checkbox', { checked: true }).waitFor();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await req.getByText('Accomplishment: Cut pipeline latency').waitFor();
+  await page.getByText('1 strong').waitFor();
+  await step('evidence linked and requirement rated');
+
+  // --- Writing workspace
+  await page.getByRole('tab', { name: 'To submit' }).click();
+  await page.locator('.card', { hasText: 'Cover letter' }).getByRole('link', { name: 'Start writing' }).click();
+  const editor = page.getByLabel('Your text');
+  await editor.fill('Dear hiring team,\n\nI build reliable data pipelines.');
+  await saved();
+  assert.match(await page.getByLabel('Characters').innerText(), /^51\b/);
+  assert.match(await page.getByLabel('Words').innerText(), /^8\b/);
+  await page.getByRole('button', { name: 'Save version' }).click();
+  await page.getByLabel('Name').fill('v1 first draft');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save version' }).click();
+  await editor.fill('Dear hiring team,\n\nI build fast and reliable data pipelines.');
+  await saved();
+  await page.getByRole('button', { name: /^Versions/ }).click();
+  await page.getByRole('button', { name: 'Show differences' }).click();
+  assert.match(await page.locator('.diff ins').innerText(), /fast and/);
+  await shot('versions');
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // Insert evidence from the context panel
+  await page.getByRole('button', { name: 'Context' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Insert' }).click();
+  assert.match(await editor.inputValue(), /Cut pipeline latency by 40 percent/);
+  await saved();
+  await step('workspace: autosave, counters, versions, compare, insert from vault');
+  await shot('workspace');
+
+  // Export + submit
+  await page.getByRole('button', { name: 'More' }).click();
+  for (const [button, ext] of [['Export PDF', 'pdf'], ['Export Word', 'docx'], ['Export text file', 'txt']]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button }).click()]);
+    assert.equal(download.suggestedFilename(), `cover-letter-acme-labs-research-engineer.${ext}`);
+    assert.ok((await download.createReadStream()).readableLength >= 0);
+  }
+  await page.getByRole('button', { name: 'Save to answer bank' }).click();
+  await page.getByRole('dialog').getByLabel('Status').selectOption('submitted');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByText(/^Submitted .* The copy you sent is kept/).waitFor();
+  await editor.fill('Changed after sending');
+  await saved();
+  await page.reload();
+  assert.equal(await page.getByLabel('Your text').inputValue(), 'Changed after sending');
+  await page.getByRole('button', { name: 'Versions (2)' }).click();
+  const sent = page.locator('.card', { hasText: 'Sent copy' });
+  assert.match(await sent.innerText(), /Submitted/);
+  await sent.getByRole('button', { name: 'Restore' }).click();
+  assert.match(await page.getByLabel('Your text').inputValue(), /fast and reliable/);
+  await step('export (PDF, Word, text), submitted snapshot survives later edits and reload');
+
+  // --- Mark applied, interview, attention strip
+  await page.goto(base);
+  await page.locator('a.card', { hasText: 'Research Engineer' }).click();
+  await page.getByRole('button', { name: 'Mark as applied' }).click();
+  await page.getByText(/^Applied /).waitFor();
+  await page.getByRole('tab', { name: 'Interviews' }).click();
+  await page.getByRole('button', { name: /Add interview/ }).click();
+  await page.getByLabel('Type').selectOption('Technical (coding)');
+  const yesterday = new Date(Date.now() - 86400000);
+  const pad = (n) => String(n).padStart(2, '0');
+  await page.getByLabel('Date and time').fill(`${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}T10:00`);
+  await page.getByLabel('New preparation item').fill('Review graph algorithms');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel(/Questions you were asked/).fill('Reverse a linked list\nDesign a rate limiter');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Round 1: Technical (coding)').waitFor();
+  await shot('interviews');
+  await page.goto(base);
+  await page.locator('.attention-item', { hasText: 'Write debrief: Technical (coding)' }).waitFor();
+  await page.locator('.attention-item', { hasText: 'Send thank-you: Technical (coding)' }).waitFor();
+  await shot('applications');
+  await step('applied, interview logged, attention strip shows debrief and thank-you');
+
+  // --- Search finds the interview question
+  await page.goto(`${base}#/search`);
+  await page.getByText('Design a rate limiter').waitFor();
+  await page.getByLabel('Search everything').fill('rate limiter');
+  await page.getByText('Interview questions').waitFor();
+  await step('search and question log');
+
+  // --- Reading a posting from a job site (network mocked)
+  await context.route('https://boards-api.greenhouse.io/**', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({
+        title: 'ML Engineer',
+        company_name: 'Globex',
+        location: { name: 'London' },
+        content: '&lt;h3&gt;Requirements&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;PyTorch&lt;/li&gt;&lt;/ul&gt;',
+        questions: [
+          { label: 'Resume/CV', required: true, fields: [{ name: 'resume', type: 'input_file' }] },
+          { label: 'Why Globex?', required: true, fields: [{ name: 'question_1', type: 'textarea' }] },
+        ],
+      }),
+    }),
+  );
+  await page.goto(`${base}#/new`);
+  await page.getByLabel('Job posting link').fill('https://job-boards.greenhouse.io/globex/jobs/123');
+  await page.getByText('Recognised: Greenhouse').waitFor();
+  await page.getByRole('button', { name: 'Read posting' }).click();
+  await page.getByText(/Read from Greenhouse: “ML Engineer”, London\. 2 form items found/).waitFor();
+  assert.equal(await page.getByLabel('Company name').inputValue(), 'Globex');
+  await page.getByRole('button', { name: 'Create application' }).click();
+  await page.locator('.req', { hasText: 'PyTorch' }).waitFor();
+  await page.getByRole('tab', { name: 'To submit' }).click();
+  await page.getByText('Why Globex?').waitFor();
+  await step('posting read from Greenhouse, form questions became items to submit');
+
+  // Past answers from the other application are offered in the workspace
+  await page.locator('.card', { hasText: 'Why Globex?' }).getByRole('link', { name: 'Start writing' }).click();
+  await page.getByRole('button', { name: 'Context' }).click();
+  await page.getByRole('tab', { name: 'Past answers' }).click();
+  await page.getByRole('dialog').getByText('Cover letter').waitFor();
+  await page.getByRole('tab', { name: 'Answer bank' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Insert' }).waitFor();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await step('past answers and answer bank available in the workspace');
+
+  // --- Accepting closes the application and offers to withdraw the others
+  await page.goto(base);
+  await page.locator('a.card', { hasText: 'Research Engineer' }).click();
+  await page.getByLabel('Status').first().selectOption('accepted');
+  await page.getByText('You still have 1 open application').waitFor();
+  await page.getByRole('button', { name: 'Withdraw selected (1)' }).click();
+  await page.getByText('1 application withdrawn').waitFor();
+  await page.goto(base);
+  await page.getByText('No applications yet').waitFor({ state: 'detached' });
+  await page.getByText('Nothing matches this filter').waitFor();
+  assert.equal(await page.getByText('Needs attention').count(), 0, 'closed applications raise no reminders');
+  await page.getByRole('tab', { name: /Closed/ }).click();
+  await page.getByText('Accepted').waitFor();
+  await page.getByText('Withdrawn').waitFor();
+  await step('accepted closes the application; others withdrawn; reminders stop');
+
+  // --- Settings + insights render
+  await page.goto(`${base}#/insights`);
+  await page.getByText('Got a response').waitFor();
+  await page.goto(`${base}#/settings`);
+  await page.getByLabel('Full name').fill('Jane Doe');
+  await page.getByLabel('Email', { exact: true }).click();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Jane Doe'));
+  await step('insights and settings');
+
+  assert.deepEqual(errors, [], 'no console errors');
+  console.log('\nAll smoke checks passed.');
+} catch (e) {
+  if (shots) await page.screenshot({ path: join(shots, 'FAILURE.png') });
+  console.error('\nFAILED:', e.message, '\nConsole errors:', errors);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.httpServer.close(resolve));
+}

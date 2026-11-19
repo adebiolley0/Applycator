@@ -1,0 +1,191 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import type { Application, Requirement, RequirementKind, Strength, VaultEntry } from '../core/types';
+import { ENTRY_TYPES, REQ_KINDS, uid } from '../core/domain';
+import { Chips, Empty, Sheet } from './common';
+
+type Filter = RequirementKind | 'all';
+const STRENGTHS: { id: Strength; label: string }[] = [
+  { id: 'strong', label: 'Strong' },
+  { id: 'weak', label: 'Weak' },
+  { id: 'gap', label: 'Gap' },
+];
+
+export function RequirementsTab({ app }: { app: Application }) {
+  const reqs = useLiveQuery(() => db.requirements.where('applicationId').equals(app.id).sortBy('order'), [app.id], [] as Requirement[]);
+  const entries = useLiveQuery(() => db.entries.toArray(), [], [] as VaultEntry[]);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [linking, setLinking] = useState<Requirement>();
+  const [newText, setNewText] = useState('');
+  const [newKind, setNewKind] = useState<RequirementKind>('must');
+
+  const count = (k: RequirementKind) => reqs.filter((r) => r.kind === k).length;
+  const shown = reqs.filter((r) => (filter === 'all' ? r.kind !== 'ignore' : r.kind === filter));
+  const rated = reqs.filter((r) => r.kind === 'must' || r.kind === 'nice');
+  const byStrength = (s: Strength) => rated.filter((r) => r.strength === s).length;
+  const entryById = new Map(entries.map((e) => [e.id, e]));
+  const update = (r: Requirement, patch: Partial<Requirement>) => db.requirements.update(r.id, patch);
+
+  async function add() {
+    if (!newText.trim()) return;
+    await db.requirements.add({
+      id: uid(),
+      applicationId: app.id,
+      kind: newKind,
+      text: newText.trim(),
+      section: '',
+      entryIds: [],
+      note: '',
+      order: reqs.length,
+    });
+    setNewText('');
+  }
+
+  return (
+    <div>
+      {rated.length > 0 && (
+        <p className="small row-wrap">
+          <span className="badge badge-good">{byStrength('strong')} strong</span>
+          <span className="badge badge-warn">{byStrength('weak')} weak</span>
+          <span className="badge badge-bad">{byStrength('gap')} gaps</span>
+          <span className="muted">{rated.length - byStrength('strong') - byStrength('weak') - byStrength('gap')} not rated</span>
+        </p>
+      )}
+      <Chips
+        ariaLabel="Requirement type"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { id: 'all' as Filter, label: 'All', count: reqs.length - count('ignore') },
+          ...REQ_KINDS.map((k) => ({ id: k.id as Filter, label: k.label, count: count(k.id) })),
+        ]}
+      />
+      {reqs.length === 0 && (
+        <Empty title="No requirements yet">Add them below, or paste the job text in the Posting tab to extract them.</Empty>
+      )}
+      {reqs.length > 0 && count('ignore') === reqs.length && filter === 'all' && (
+        <div className="notice">
+          The posting’s sections could not be recognised, so every line was set to “Ignored”. Open the Ignored filter and
+          re-classify the lines that matter.
+        </div>
+      )}
+      <div className="list">
+        {shown.map((r) => (
+          <div key={r.id} className="req">
+            <div>{r.text}</div>
+            {r.section && <div className="card-meta">From: {r.section}</div>}
+            <div className="req-controls">
+              <select value={r.kind} aria-label="Type" onChange={(e) => update(r, { kind: e.target.value as RequirementKind })}>
+                {REQ_KINDS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+              {(r.kind === 'must' || r.kind === 'nice') && (
+                <div className="seg" role="group" aria-label="How well you match">
+                  {STRENGTHS.map((s) => (
+                    <button
+                      key={s.id}
+                      className={r.strength === s.id ? `on-${s.id}` : ''}
+                      aria-pressed={r.strength === s.id}
+                      onClick={() => update(r, { strength: r.strength === s.id ? undefined : s.id })}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button className="btn btn-small" onClick={() => setLinking(r)}>
+                Evidence{r.entryIds.length ? ` (${r.entryIds.length})` : ''}
+              </button>
+              <button
+                className="icon-btn"
+                aria-label="Delete requirement"
+                onClick={() => confirm('Delete this requirement?') && db.requirements.delete(r.id)}
+              >
+                🗑
+              </button>
+            </div>
+            {r.entryIds.length > 0 && (
+              <div className="evidence">
+                {r.entryIds.map((id) => {
+                  const e = entryById.get(id);
+                  return (
+                    <span key={id} className="pill">
+                      {e ? `${ENTRY_TYPES[e.type].label}: ${e.title}` : 'Deleted entry'}
+                      <button aria-label="Remove evidence" onClick={() => update(r, { entryIds: r.entryIds.filter((x) => x !== id) })}>
+                        ✕
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <h3>Add a requirement</h3>
+      <div className="row">
+        <input className="grow" value={newText} placeholder="e.g. 3+ years of Python" aria-label="New requirement" onChange={(e) => setNewText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+      </div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <select value={newKind} aria-label="Type of new requirement" onChange={(e) => setNewKind(e.target.value as RequirementKind)}>
+          {REQ_KINDS.filter((k) => k.id !== 'ignore').map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.label}
+            </option>
+          ))}
+        </select>
+        <button className="btn btn-primary" onClick={add} disabled={!newText.trim()}>
+          Add
+        </button>
+      </div>
+
+      {linking && (
+        <EvidencePicker
+          requirement={reqs.find((r) => r.id === linking.id) ?? linking}
+          entries={entries}
+          onClose={() => setLinking(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+function EvidencePicker(props: { requirement: Requirement; entries: VaultEntry[]; onClose: () => void }) {
+  const { requirement: r, entries } = props;
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const matches = entries
+    .filter((e) => !needle || `${e.title} ${e.body} ${e.tags.join(' ')} ${Object.values(e.fields).join(' ')}`.toLowerCase().includes(needle))
+    .sort((a, b) => Number(r.entryIds.includes(b.id)) - Number(r.entryIds.includes(a.id)) || a.title.localeCompare(b.title));
+  const toggle = (id: string) =>
+    db.requirements.update(r.id, {
+      entryIds: r.entryIds.includes(id) ? r.entryIds.filter((x) => x !== id) : [...r.entryIds, id],
+    });
+  return (
+    <Sheet title="Link evidence from your vault" onClose={props.onClose}>
+      <p className="small muted">{r.text}</p>
+      <input type="search" placeholder="Search your vault" aria-label="Search your vault" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      {entries.length === 0 && <Empty title="Your vault is empty">Add experience, skills and accomplishments in the Vault tab first.</Empty>}
+      {matches.map((e) => (
+        <label key={e.id} className="check-row">
+          <input type="checkbox" checked={r.entryIds.includes(e.id)} onChange={() => toggle(e.id)} />
+          <span>
+            <strong>{e.title}</strong>
+            <span className="card-meta" style={{ display: 'block' }}>
+              {ENTRY_TYPES[e.type].label}
+              {e.body ? ` · ${e.body.slice(0, 90)}` : ''}
+            </span>
+          </span>
+        </label>
+      ))}
+      <button className="btn btn-primary btn-block" onClick={props.onClose}>
+        Done
+      </button>
+    </Sheet>
+  );
+}

@@ -9,6 +9,8 @@
 | D3 | AI provider: **Mistral** (La Plateforme API), **from Phase 2**. Phase 1 has no AI | Accepted |
 | D4 | v1 runs on one device: Android (Galaxy S23); desktop is a later build of the same code | Accepted |
 | D5 | Sync between devices: later, as encrypted export/import first, then optional sync | Proposed |
+| D6 | Phase 1 storage is **IndexedDB (Dexie)** in the app's private storage, not SQLite. Same code runs in the browser for development and tests; no native database plugin to maintain. Revisit if full-text search or data size needs it | Accepted (implementation) |
+| D7 | Phase 1 is one package (`app/`) with `src/core` (pure logic), `src/ui`, `src/db.ts`, instead of the planned multi-package layout. Split when desktop or AI packages arrive | Accepted (implementation) |
 
 ## 1. Stack decision (D1)
 
@@ -64,7 +66,7 @@ What "local-only" means precisely:
 - **Later:** encrypted export/import archive (needed anyway to move data to the desktop app), then sync (D5).
 - To make this easy to add: keep all data in one SQLite file + one files folder, and give every row a stable ID (UUID) and `updated_at`.
 
-## 3. Repository layout (planned)
+## 3. Repository layout (planned; see D7 for the current, simpler layout)
 
 ```
 apps/

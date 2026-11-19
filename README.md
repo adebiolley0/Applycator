@@ -2,7 +2,7 @@
 
 Start, manage and track job applications. Applycator keeps all your career data in one place (a "vault"), reads job postings, works out what each application needs, and uses AI to help with tailored CVs, cover letters, form answers and recruiter emails.
 
-**Status:** product and architecture definition (no code yet).
+**Status:** Phase 1 app implemented in [`app/`](app/) (standalone, no AI). See [Run it](#run-it).
 **Plan:** Phase 1 is a standalone tool (no AI) → Phase 2 AI assist (Mistral) → Phase 3 proactive AI.
 
 | Doc | What's in it |
@@ -13,3 +13,46 @@ Start, manage and track job applications. Applycator keeps all your career data 
 | [docs/JOB_SOURCES.md](docs/JOB_SOURCES.md) | How job postings are read from each ATS, with examples |
 
 **Targets:** Desktop (main) · Android (Samsung Galaxy S23) · Web. **Language:** English first.
+
+## Run it
+
+```bash
+cd app
+npm install
+npm run dev        # open the printed address in a browser (use a phone-sized window)
+npm test           # unit tests (posting parser, job-site adapters, reminders)
+npm run build && npm run e2e   # end-to-end check in a phone-sized browser (needs Playwright)
+```
+
+### Install on an Android phone
+
+Every push builds a debug APK with GitHub Actions (workflow **Build Android app**).
+Open the latest run under the repository's **Actions** tab, download the `applycator-debug-apk`
+artifact, unzip it, and open `app-debug.apk` on the phone (allow "install unknown apps" when asked).
+
+To build locally instead (needs Android Studio / the Android SDK and JDK 21):
+
+```bash
+cd app
+npm run android:sync
+cd android && ./gradlew assembleDebug
+```
+
+## What Phase 1 includes
+
+- **Applications**: list, board and company views, "Needs attention" strip, filters
+- **New application**: paste a job link (Greenhouse, Lever and Ashby are read through their public
+  APIs; other pages through their embedded job data) or paste the job text; requirements, deadline
+  and form questions are extracted without AI
+- **Application folder**: overview, requirements with evidence from the vault, items to submit,
+  interviews, tasks, notes, people, files, archived posting, timeline
+- **Writing workspace**: autosave, character/word limits, named versions, compare, locked copy of
+  what was submitted, context panel (requirements, vault, answer bank, past answers, posting),
+  copy/share, cover letter export (PDF, Word, text)
+- **Vault**: entries by type, documents (PDF text is read on the device; select text to create an
+  entry), answer bank, quick-capture inbox
+- **Reminders** (deadlines, follow-ups, interviews, tasks) as phone notifications, email templates,
+  search with interview question log, insights
+
+Not built yet: Android share-sheet target ("Share to Applycator"), calendar view, adding
+interviews to the phone calendar, app lock, backup/export, AI (Phase 2).
