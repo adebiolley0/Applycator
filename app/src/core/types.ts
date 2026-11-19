@@ -81,6 +81,8 @@ export interface Requirement {
   strength?: Strength;
   entryIds: Id[];
   note: string;
+  /** Why the AI suggested this rating (shown under the requirement). */
+  aiReason?: string;
   order: number;
 }
 

@@ -7,7 +7,8 @@ import { Link } from 'react-router-dom';
 import { Chips, Empty, Sheet, toast, useSettings } from './common';
 import { isAiReady } from '../ai/defaults';
 import { aiErrorMessage } from '../ai/types';
-import { analyseWithAi } from '../actions';
+import { analyseWithAi, suggestEvidenceWithAi } from '../actions';
+import { EvidenceReviewSheet } from './AiReview';
 
 type Filter = RequirementKind | 'all';
 const STRENGTHS: { id: Strength; label: string }[] = [
@@ -27,6 +28,20 @@ export function RequirementsTab({ app }: { app: Application }) {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState('');
   const aiReady = isAiReady(settings.ai);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
+  const [evidence, setEvidence] = useState<Awaited<ReturnType<typeof suggestEvidenceWithAi>>>();
+
+  async function runEvidence() {
+    setEvidenceBusy(true);
+    setAiError('');
+    try {
+      setEvidence(await suggestEvidenceWithAi(app));
+    } catch (e) {
+      setAiError(aiErrorMessage(e));
+    } finally {
+      setEvidenceBusy(false);
+    }
+  }
 
   async function runAnalysis() {
     const touched = reqs.filter((r) => r.strength || r.entryIds.length || r.note.trim()).length;
@@ -78,7 +93,10 @@ export function RequirementsTab({ app }: { app: Application }) {
             <button className="btn btn-small" onClick={runAnalysis} disabled={aiBusy}>
               {aiBusy ? 'Analysing…' : '✦ Analyse with AI'}
             </button>
-            <span className="muted small">Sends the posting text to your AI provider.</span>
+            <button className="btn btn-small" onClick={runEvidence} disabled={evidenceBusy || aiBusy}>
+              {evidenceBusy ? 'Matching…' : '✦ Suggest evidence'}
+            </button>
+            <span className="muted small">Sends the posting, or your requirements and vault entries (not logistics), to your AI provider.</span>
           </div>
         ) : (
           <p className="muted small">
@@ -150,6 +168,7 @@ export function RequirementsTab({ app }: { app: Application }) {
                 🗑
               </button>
             </div>
+            {r.aiReason && <div className="card-meta">AI: {r.aiReason}</div>}
             {r.entryIds.length > 0 && (
               <div className="evidence">
                 {r.entryIds.map((id) => {
@@ -186,6 +205,16 @@ export function RequirementsTab({ app }: { app: Application }) {
         </button>
       </div>
 
+      {evidence && (
+        <EvidenceReviewSheet
+          app={app}
+          suggestions={evidence.suggestions}
+          requirements={evidence.requirements}
+          entries={evidence.entries}
+          costText={evidence.costText}
+          onClose={() => setEvidence(undefined)}
+        />
+      )}
       {linking && (
         <EvidencePicker
           requirement={reqs.find((r) => r.id === linking.id) ?? linking}

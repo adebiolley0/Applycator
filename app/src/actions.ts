@@ -161,3 +161,29 @@ export async function analyseWithAi(app: Application) {
   await logEvent(app.id, 'ai', `Requirements analysed with AI (${merge.add.length} found, ${merge.kept} of yours kept)`);
   return { added: merge.add.length, kept: merge.kept, costUsd: result.costUsd };
 }
+
+const costText = (costUsd?: number) => (costUsd !== undefined ? ` Cost: about $${costUsd.toFixed(4)}.` : '');
+
+/** Asks the AI for vault entries found in a document. Returns proposals to review; saves nothing. */
+export async function extractEntriesWithAi(doc: { id: Id; name: string; text: string }) {
+  const { runAi } = await import('./ai/run');
+  const { extractEntriesTask, toProposals } = await import('./ai/tasks/extractEntries');
+  if (!doc.text.trim()) throw new Error('This document has no readable text.');
+  const result = await runAi(extractEntriesTask({ documentName: doc.name, text: doc.text }));
+  const proposals = toProposals(result.data, await db.entries.toArray(), doc.id);
+  return { proposals, costText: costText(result.costUsd) };
+}
+
+/** Asks the AI which vault entries back each requirement. Returns suggestions to review; saves nothing. */
+export async function suggestEvidenceWithAi(app: Application) {
+  const { runAi } = await import('./ai/run');
+  const { matchEvidenceTask, toSuggestions, matchableRequirements, shareableEntries } = await import('./ai/tasks/matchEvidence');
+  const requirements = await db.requirements.where('applicationId').equals(app.id).sortBy('order');
+  const entries = await db.entries.toArray();
+  if (matchableRequirements(requirements).length === 0) throw new Error('Mark some requirements as must-have or nice-to-have first.');
+  if (shareableEntries(entries).length === 0) throw new Error('Your vault is empty. Add entries (or extract them from your CV) first.');
+  const company = await db.companies.get(app.companyId);
+  const input = { title: app.title, company: company?.name ?? '', requirements, entries };
+  const result = await runAi(matchEvidenceTask(input));
+  return { suggestions: toSuggestions(result.data, input), requirements, entries, costText: costText(result.costUsd) };
+}

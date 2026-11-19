@@ -281,9 +281,29 @@ try {
   await context.route('https://api.anthropic.com/**', async (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}');
     aiCalls.push(body);
-    const isPing = String(body.system ?? '').includes('connection check');
-    const answer = isPing
+    const system = String(body.system ?? '');
+    const prompt = String(body.messages?.[0]?.content ?? '');
+    const ref = (prefix, re) => {
+      const line = prompt.split('\n').find((l) => l.startsWith(prefix) && re.test(l));
+      return line ? line.split(' ')[0] : undefined;
+    };
+    const answer = system.includes('connection check')
       ? { ok: true }
+      : system.includes('into structured entries')
+      ? {
+          entries: [
+            { type: 'experience', title: 'Senior Data Engineer', body: 'Built data pipelines.', fields: [{ key: 'company', value: 'Initech' }, { key: 'start', value: '2021-01' }], tags: ['data'] },
+            { type: 'skill', title: 'PyTorch', body: '', fields: [], tags: ['ml'] },
+            { type: 'accomplishment', title: 'Cut pipeline latency by 40 percent', body: '', fields: [{ key: 'metric', value: '-40%' }], tags: [] },
+          ],
+        }
+      : system.includes('back each requirement')
+      ? {
+          matches: [
+            { requirement: ref('R', /PyTorch/), entries: [ref('E', /Skill: PyTorch/)], strength: 'strong', reason: 'PyTorch is listed as a skill.' },
+            { requirement: ref('R', /Publications/), entries: [], strength: 'gap', reason: 'No publications in the vault.' },
+          ],
+        }
       : {
           requirements: [
             { text: 'Production experience with PyTorch', kind: 'must', section: 'Requirements' },
@@ -334,6 +354,43 @@ try {
   assert.equal(await page.getByLabel('Deadline').inputValue(), '2027-04-01');
   assert.equal(await page.getByLabel('Work model').inputValue(), 'Hybrid');
   await step('AI: connection test, posting analysed, requirements replaced, empty fields filled');
+
+  // --- AI: extract vault entries from the CV, then suggest evidence (Claude API simulated)
+  await page.goto(`${base}#/vault?tab=documents`);
+  await page.getByRole('link', { name: /jane-cv\.pdf/ }).click();
+  await page.getByRole('button', { name: /Extract entries with AI/ }).click();
+  const review = page.getByRole('dialog', { name: 'AI found 3 entries' });
+  await review.waitFor();
+  const dup = review.locator('label', { hasText: 'Cut pipeline latency by 40 percent' });
+  await dup.getByText('Already in vault').waitFor();
+  assert.equal(await dup.getByRole('checkbox').isChecked(), false, 'duplicate starts unchecked');
+  await shot('ai-extract');
+  await review.getByRole('button', { name: 'Add 2', exact: true }).click();
+  await page.getByText('2 entries added to your vault').waitFor();
+  await page.goto(`${base}#/vault`);
+  await page.getByRole('button', { name: /Senior Data Engineer/ }).waitFor();
+  await page.getByRole('button', { name: /^PyTorch/ }).waitFor();
+  await step('AI: entries extracted from a CV, reviewed, duplicates skipped');
+
+  await page.goto(base);
+  await page.getByRole('tab', { name: /^All/ }).first().click();
+  await page.locator('a.card', { hasText: 'ML Engineer' }).click();
+  await page.getByRole('tab', { name: 'Requirements' }).click();
+  await page.getByRole('button', { name: /Suggest evidence/ }).click();
+  const ev = page.getByRole('dialog', { name: 'Suggested evidence' });
+  await ev.getByText('PyTorch is listed as a skill.').waitFor();
+  const matchReq = aiCalls.at(-1);
+  assert.match(matchReq.messages[0].content, /<vault>/);
+  assert.ok(!/Salary|logistics/i.test(matchReq.messages[0].content.split('<vault>')[1] ?? ''), 'no logistics entries sent');
+  await shot('ai-evidence');
+  await ev.getByRole('button', { name: 'Apply 2' }).click();
+  const pt = page.locator('.req', { hasText: 'Production experience with PyTorch' });
+  await pt.getByText('AI: PyTorch is listed as a skill.').waitFor();
+  await pt.getByText('Skill: PyTorch').waitFor();
+  assert.equal(await pt.getByRole('button', { name: 'Strong' }).getAttribute('aria-pressed'), 'true');
+  const pub = page.locator('.req', { hasText: 'Publications at ML venues' });
+  assert.equal(await pub.getByRole('button', { name: 'Gap' }).getAttribute('aria-pressed'), 'true');
+  await step('AI: evidence suggested, reviewed and applied');
 
   assert.deepEqual(errors, [], 'no console errors');
   console.log('\nAll smoke checks passed.');

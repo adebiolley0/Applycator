@@ -135,6 +135,13 @@ feature ──► AiTask { name, system, prompt, schema (zod), maxOutputTokens, 
 - Adapters are loaded only when an AI feature is used, so the app starts as fast as without AI.
 - First feature: **Analyse with AI** on the Requirements tab (`src/ai/tasks/analysePosting.ts`): classifies the posting,
   replaces only requirements the user has not touched, and fills empty overview fields (deadline, location, work model, salary).
+- **Extract entries with AI** on a vault document (`src/ai/tasks/extractEntries.ts`): proposes vault entries from the document's
+  text; the user checks which to add (likely duplicates start unchecked). Rules forbid invented facts (no guessed end dates or skill levels).
+- **Suggest evidence** on the Requirements tab (`src/ai/tasks/matchEvidence.ts`): for each must/nice requirement, proposes vault
+  entries, a strong/weak/gap rating and a one-line reason; the user picks which to apply. Logistics entries (salary etc.) are never sent.
+  Requirements and entries are numbered R1…/E1… in the prompt, and the answer schema only allows the codes that exist in that
+  request, so the model cannot link something that is not in the vault.
+- Every AI result is a proposal shown for review; nothing is written to the vault or the requirements without the user confirming.
 
 **Original plan (kept for reference):**
 

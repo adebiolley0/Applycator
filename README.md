@@ -60,5 +60,10 @@ interviews to the phone calendar, app lock, backup/export.
 ## AI (Phase 2, in progress)
 
 Provider-agnostic layer in `app/src/ai`, with two providers: Anthropic (Claude Haiku 5.5 by default) and Mistral. Turn it on in
-**Settings → AI assistant**, paste an API key, tap **Test connection**. Available so far: **Analyse with AI** on an
-application's Requirements tab.
+**Settings → AI assistant**, paste an API key, tap **Test connection**. Available so far:
+
+- **Analyse with AI** (Requirements tab): classifies the posting's requirements.
+- **Suggest evidence** (Requirements tab): proposes vault entries and a strong/weak/gap rating per requirement.
+- **Extract entries with AI** (Vault → a document): turns a CV or cover letter into vault entries.
+
+Every AI result is shown for review before anything is saved.

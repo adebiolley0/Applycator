@@ -5,7 +5,12 @@ import { db } from '../db';
 import type { DocKind, EntryType, VaultEntry } from '../core/types';
 import { DOC_KINDS, ENTRY_TYPES, fmtDate } from '../core/domain';
 import { saveOrShare } from '../core/export';
-import { Empty, SavedInput, Select, TopBar } from './common';
+import { Empty, SavedInput, Select, TopBar, useSettings } from './common';
+import { isAiReady } from '../ai/defaults';
+import { aiErrorMessage } from '../ai/types';
+import { extractEntriesWithAi } from '../actions';
+import type { EntryProposal } from '../ai/tasks/extractEntries';
+import { EntryReviewSheet } from './AiReview';
 import { EntrySheet, TypePicker, blankEntry } from './VaultPage';
 
 /** A stored document, with the import helper: select text, then create a vault entry from it. */
@@ -17,6 +22,10 @@ export function DocumentPage() {
   const [selection, setSelection] = useState('');
   const [picking, setPicking] = useState<string>();
   const [entry, setEntry] = useState<VaultEntry>();
+  const settings = useSettings();
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [review, setReview] = useState<{ proposals: EntryProposal[]; costText: string }>();
 
   useEffect(() => {
     const onChange = () => {
@@ -64,6 +73,31 @@ export function DocumentPage() {
           </button>
         </div>
 
+        {doc.text && isAiReady(settings.ai) && (
+          <div className="row-wrap" style={{ marginBottom: 10 }}>
+            <button
+              className="btn btn-primary btn-small"
+              disabled={aiBusy}
+              onClick={async () => {
+                setAiBusy(true);
+                setAiError('');
+                try {
+                  const r = await extractEntriesWithAi(doc);
+                  if (r.proposals.length === 0) setAiError('The AI found nothing to add from this document.');
+                  else setReview(r);
+                } catch (e) {
+                  setAiError(aiErrorMessage(e));
+                } finally {
+                  setAiBusy(false);
+                }
+              }}
+            >
+              {aiBusy ? 'Reading the document…' : '✦ Extract entries with AI'}
+            </button>
+            <span className="muted small">Sends this document’s text to your AI provider. You review everything before it is added.</span>
+          </div>
+        )}
+        {aiError && <div className="notice notice-bad">{aiError}</div>}
         {made.length > 0 && (
           <p className="small muted">
             {made.length} entr{made.length === 1 ? 'y' : 'ies'} created from this document: {made.map((e) => e.title || ENTRY_TYPES[e.type].label).join(', ')}
@@ -93,6 +127,7 @@ export function DocumentPage() {
       )}
       {picking && <TypePicker onClose={() => setPicking(undefined)} onPick={(type) => start(type, picking)} />}
       {entry && <EntrySheet key={entry.id} initial={entry} onClose={() => setEntry(undefined)} />}
+      {review && <EntryReviewSheet proposals={review.proposals} costText={review.costText} onClose={() => setReview(undefined)} />}
     </>
   );
 }
