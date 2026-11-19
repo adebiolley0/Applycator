@@ -44,6 +44,22 @@ type FormQuestion = {
 };
 ```
 
+## Non-AI posting parser (Phase 1)
+
+Turns a posting into reviewable bullets without AI:
+
+1. Take structured sections when the ATS provides them (e.g. Lever `lists`), otherwise split the HTML by headings (`h1–h4`, `strong` lines) and list items (`li`, lines starting with `•`, `-`, `*`).
+2. Pre-classify each section from its heading, using an editable keyword table:
+   - **must**: requirements, qualifications, what you'll bring, you have, minimum, required
+   - **nice**: nice to have, preferred, bonus, plus, ideally
+   - **responsibility**: responsibilities, what you'll do, the role, your impact
+   - **ignore by default**: benefits, perks, about us, equal opportunity
+3. Detect the deadline: dates near "apply by", "deadline", "closing date", "applications close".
+4. Detect logistics: location, remote/hybrid, visa sponsorship, salary range (patterns + ATS fields).
+5. ATS form questions (e.g. Greenhouse `questions=true`) → "To submit" items with type, whether required, and character limit.
+
+The user reviews and corrects everything in step 4 of Flow B (PRODUCT.md). Phase 2 replaces step 2 with AI classification.
+
 ## Adapters
 
 Status: ✅ docs checked · 🔎 from prior knowledge, verify at implementation.

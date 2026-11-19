@@ -2,180 +2,211 @@
 
 ## 1. Vision
 
-Applying for a job means going through the same steps over and over: read the posting, work out what they want, find the matching proof in your past, rewrite the CV, write a cover letter, fill in a form, follow up, and keep track of all of it across dozens of companies.
+Applying for a job means going through the same steps over and over: read the posting, work out what they want, find the matching proof in your past, rewrite the CV, write a cover letter, fill in a form, prepare interviews, follow up, and keep track of all of it across dozens of companies.
 
-Applycator turns this into one flow:
+Applycator turns this into one place and one flow:
 
-> **Paste company → paste job → see what's needed → AI drafts from *your* real data → you review → apply → track & follow up.**
+> **Company → job → requirements → your evidence → documents → apply → interviews → outcome.**
 
-Principles:
+### Product strategy: standalone first, AI second
 
-1. **Everything you've done is stored once.** Facts live in the vault. Documents (CVs, letters, answers) are built from those facts for each application.
-2. **No made-up claims.** Every sentence the AI writes about you links back to a vault entry. If there's no source, the AI asks you a question instead of inventing an answer.
-3. **Every application improves the vault.** Your answers to gap questions become new vault entries, so the 10th application takes far less effort than the 1st.
-4. **You review, the AI drafts.** Writing long text on a phone is painful, so the app is built around accepting or rejecting AI suggestions.
-5. **Minimum data access.** The app only sees email you chose to route to it (see [EMAIL.md](EMAIL.md)).
+1. **Phase 1: a great standalone tool (no AI).** The vault, application kickstart, requirements, tracking, interviews, notes, reminders. It has to be worth using every day on its own.
+2. **Phase 2: AI assist.** AI fills in what you currently do by hand: extracting entries, classifying requirements, matching evidence, suggesting edits.
+3. **Phase 3: Proactive AI.** AI acts without being asked: email triage, follow-up nudges, interview prep briefs, gap questions.
+
+Every AI feature in Phase 2–3 **automates a manual feature that already exists in Phase 1**. The AI never introduces a workflow you can't also do by hand.
+
+### Principles
+
+1. **Everything you've done is stored once.** Facts live in the vault; documents reuse them.
+2. **You stay in control of text.** Documents are edited in a normal editor. AI suggestions (Phase 2) appear as inline suggestions (like "suggesting mode" in a word processor) that you accept, reject, or rewrite. You can always edit freely.
+3. **No made-up claims** (Phase 2). AI-written content links to vault entries; if there's no source, the AI asks instead of inventing.
+4. **Local and private.** All data on the device (see ARCHITECTURE.md).
+5. **Fast capture on the phone.** Share sheet, quick notes, few taps.
+
+---
 
 ## 2. Core concepts
 
 ### 2.1 Vault
 
-All your career data in one place. It holds two kinds of content.
+**a) Documents**: original files kept as uploaded: CV PDFs (any tool; version history), past cover letters, diplomas, certificates, references, transcripts, portfolio.
 
-**a) Original documents (kept as uploaded)**
+**b) Entries**: structured facts, one form per type:
 
-- CV PDFs (LaTeX, Word, Canva... we only need the **PDF**), with version history
-- Past cover letters, diplomas, certificates, reference letters, portfolios
-- Each document is stored unchanged. Your CV's visual design is kept as-is, so you can always download the original.
-
-**b) Entries (atomic facts extracted from documents or added by hand)**
-
-| Type | Examples |
+| Type | Fields (main) |
 |---|---|
-| Experience | Role, company, dates, location |
-| Accomplishment | "Cut inference latency 40% by …" (STAR-style, with metrics) |
-| Project | Name, description, your role, link |
-| Skill | Name, level, evidence (links to accomplishments) |
-| Education / Diploma | Degree, school, dates, grade, thesis |
-| Award / Honour | Name, issuer, date |
-| Publication / Talk | Title, venue, date, link |
-| Certification | Name, issuer, expiry |
-| About me | Motivations, values, career goals, working style, "why I…" stories |
-| Logistics | Work authorisation, notice period, salary expectations, relocation, links (LinkedIn, GitHub, website) |
+| Experience | Role, company, location, start/end, description |
+| Accomplishment | Title, situation, action, result, metric, linked experience/project |
+| Project | Name, description, role, tech, link, dates |
+| Skill | Name, category (technical / language / soft), level, linked evidence |
+| Education | Degree, field, school, dates, grade, thesis |
+| Award / Honour | Name, issuer, date, description |
+| Publication / Talk | Title, venue, date, co-authors, link |
+| Certification | Name, issuer, date, expiry, credential link |
+| Story | Free-form "about me" (motivation, values, career goals, challenges), useful for "why" questions and behavioural interviews |
+| Logistics | Work authorisation, notice period, salary expectations, relocation, links (LinkedIn, GitHub, site) |
 
-Every entry has: tags, dates, its **source** (which document or which answer it came from), a confidence level (confirmed by you or AI-extracted), and visibility (e.g. *don't use salary expectations unless asked*).
+Every entry has tags, dates, links to other entries, and **sources** (which document it came from).
 
-**Ways to add entries at any time:**
+**c) Answer bank**: reusable answers to common application questions ("Why do you want to work here?", "Describe a conflict…", "Visa status?"). Each answer has variants, a character count, links to the entries it uses, and placeholders like `{{company}}` and `{{role}}`. Each time you write a good answer in an application, you can save it back to the bank in one tap.
 
-- **Import a document** → the AI extracts draft entries → you confirm them
-- **Quick capture**: type or speak a few lines → the AI structures them into an entry
-- **Share to Applycator** (Android share sheet / desktop drag & drop): a certificate, an award email, a LinkedIn post
-- **Answer a gap question** inside an application
-- Manual form
+**Getting data in (Phase 1, manual but fast):**
+
+- **CV import helper:** upload a PDF → its text is extracted locally and shown next to an empty entry form. Select text → "Create entry from selection" (type picked by you). Turns a CV into entries in about 15 minutes, without AI.
+- **Quick capture** (phone): a one-line note goes to an *Inbox*; you turn it into a proper entry later.
+- **Share to Applycator:** certificate PDFs, award emails, links → become documents or Inbox items.
+- Manual forms.
 
 ### 2.2 Company
 
-Created first, when you paste a **company name / website and its careers page**.
-On creation the app:
+Created from **company name / website + careers page** (or detected from a job link, then confirmed).
 
-- Works out the company's **domains** (`example.com`, plus any regional or brand domains it finds)
-- Detects the **ATS** (applicant tracking system) behind the careers page: Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, Teamtailor, or custom (see [JOB_SOURCES.md](JOB_SOURCES.md))
-- Saves company info: description, mission, products, recent news. The AI uses this for "why this company" content.
-- Sets up the **email routing rules** for this company (see [EMAIL.md](EMAIL.md))
-
-One company can have several applications.
+- Name, website, careers URL, detected **ATS**, domains, logo
+- Notes: what they do, mission, products, why you're interested, culture, news
+- Contacts (recruiters, employees, referrers)
+- All applications to this company (with history: "Applied 2025-03, rejected at screening")
 
 ### 2.3 Application (works like a folder)
 
-| Section | Contents |
+| Tab | Contents |
 |---|---|
-| **Posting snapshot** | Archived copy of the job posting (text + HTML + date). Postings get taken down. |
-| **Requirements** | Extracted list: must-have / nice-to-have / responsibilities / logistics (location, visa, start date) |
-| **Inputs required** | What *you* must provide: CV, cover letter (required/optional), form questions, portfolio, references, transcripts, test/assignment, deadline |
-| **Match matrix** | Each requirement → your supporting vault entries → strength (strong / weak / gap) |
-| **Gap questions** | Questions the AI asks you to fill the gaps; answers become vault entries |
-| **Documents** | Tailored CV, cover letter, form answers. Versioned; each claim links to its vault source |
-| **Resources** | Any files, links and notes you add (like a folder) |
-| **Contacts** | Recruiter, hiring manager, referrer: name, email, LinkedIn, notes |
-| **Emails** | Messages routed to this application (see EMAIL.md) |
-| **Timeline** | Events: created, applied, email received, interview, follow-up due… |
-| **Status** | `Researching → Drafting → Applied → Screening → Interviewing → Offer → Accepted` / `Rejected` / `Withdrawn` / `Ghosted` |
+| **Overview** | Role, company, location, work model, salary range, source (where you found it), priority, excitement (1–5), status, key dates, next action |
+| **Posting** | Archived copy (text + original), fetched date, link |
+| **Requirements** | Checklist: must-have / nice-to-have / responsibility / logistics. Each can link to vault entries (your evidence) and be marked strong / weak / gap |
+| **To submit** | Required inputs: CV, cover letter, form questions (with character limits), files, references, assessments; each with status (todo / drafted / done) and deadline |
+| **Documents** | Cover letter and answers (editor, versions), **which CV version you sent**, other files sent |
+| **Interviews** | All rounds (see 2.4) |
+| **Contacts** | People involved in this application |
+| **Tasks** | Your own to-dos with due dates ("ask Alex for referral", "finish take-home") |
+| **Notes** | Free notes, dated |
+| **Resources** | Any files, links, notes (the "folder") |
+| **Timeline** | Automatic history: created, status changes, interviews, emails sent, notes |
 
-## 3. Key flows
+**Status pipeline** (editable list):
+`Saved → Preparing → Applied → Screening → Interviewing → Offer → Accepted`, plus end states `Rejected` (with stage reached), `Withdrawn`, `Ghosted`, `Closed (posting removed)`.
 
-### Flow A: Onboarding (one-time, about 10 min)
+### 2.4 Interviews
 
-1. Upload CV PDF (and, if you have them, past cover letters and other documents)
-2. The AI extracts entries; you confirm or edit them in a quick review list
-3. The AI asks around 5–10 starter questions to fill common gaps (work authorisation, notice period, what you're looking for, proudest achievement…)
-4. Optional: connect email routing (see EMAIL.md)
+Each round is a record:
 
-### Flow B: New application
+| Field | Examples |
+|---|---|
+| Type | Recruiter screen, hiring manager, technical (coding), technical (domain/ML/research), system design, take-home, presentation, behavioural, team fit, onsite/loop, reference check |
+| Schedule | Date/time, duration, timezone, location / video link, added to phone calendar |
+| People | Interviewers (linked to contacts), their roles, LinkedIn |
+| Prep | Checklist (topics to review, stories to prepare, questions to ask them), linked vault entries/stories, links |
+| Technical details | Platform (e.g. shared coding pad, take-home repo), language, topics, **questions asked**, your solution notes |
+| Take-home | Brief, deadline, time spent, submission link/file |
+| Debrief | What went well / badly, questions asked, self-rating (1–5), follow-up promised |
+| Outcome | Passed / rejected / pending, feedback received |
+| Thank-you | Sent? (template, see 2.5) |
+
+**Interview question log:** questions asked across all interviews are collected in one searchable list (by company, type, topic), so you can prepare for the next ones.
+
+### 2.5 Communication (Phase 1, no AI)
+
+- **Email templates** with placeholders filled from the application: follow-up after applying, thank-you after an interview, asking for feedback, accepting or declining. **Open in mail app** with recipient, subject and body pre-filled.
+- Sent messages are logged on the timeline (manual "mark as sent").
+- Email routing/ingestion: Phase 3 (see EMAIL.md).
+
+### 2.6 Reminders & Today view
+
+Rule-based, configurable reminders (local notifications):
+
+- Deadline approaching (3 days / 1 day)
+- Follow up after N days without a reply (default 7, then 14)
+- Interview tomorrow → prep checklist; interview today → reminder 1h before
+- After an interview → write the debrief + send thank-you
+- No activity for 30 days → mark Ghosted?
+- Task due dates
+
+**Today view** (home screen on the phone): overdue / today / upcoming, grouped by application.
+
+### 2.7 Overview & insights
+
+- Pipeline board (columns by status) and list view with filters/sort (status, priority, company, date, tag)
+- Calendar view (interviews, deadlines, follow-ups)
+- Simple stats: applications per week, funnel by stage, response rate, time to first response, outcome by CV version / by source
+- Global search across vault, applications, notes, interview questions (full-text)
+
+---
+
+## 3. Key flows (Phase 1)
+
+### Flow A: Onboarding
+
+1. Set up backup location (export reminder)
+2. Upload CV PDF → CV import helper → create first entries
+3. Fill logistics (work authorisation, notice period, links)
+4. Optional: add past cover letters / documents, seed the answer bank
+
+### Flow B: Kickstart an application
 
 ```
-1. Company      Paste company name/website + careers page URL
-                → domains, ATS, company info, email rules set up
-2. Job          Paste job URL (or share it from a browser, or paste text, or a screenshot)
-                → posting fetched + archived
-3. Analysis     → Requirements, inputs required, deadline, match matrix
-4. Gaps         → AI asks targeted questions ("Have you used JAX or similar?")
-                → answers saved to vault
-5. Drafts       → Tailored CV content, cover letter, form answers
-                  (each claim linked to its source; you accept/reject the AI's edits)
-6. Export       → CV (see §4), cover letter PDF/DOCX/text, answers copied one at a time
-7. Mark applied → timeline starts, follow-up reminders scheduled
+1. Company     Paste company name/website + careers page (or start from a job link
+               → company detected → confirm / create)
+               → ATS detected, company card created (or existing one reused,
+                 with "you applied here before" history)
+2. Job         Paste job URL / share from browser / paste text
+               → posting fetched via ATS API or page data, archived
+3. Parse       → posting split into sections and bullet points (non-AI parser,
+                 see JOB_SOURCES.md); headings like "Requirements", "Nice to have",
+                 "Responsibilities" pre-classify bullets
+               → ATS form questions (when the ATS exposes them) → "To submit" items
+               → deadline detected if stated
+4. Review      You confirm/adjust each bullet: must / nice / responsibility / ignore
+5. Evidence    For each requirement, link vault entries (search + pick); mark
+               strong / weak / gap. Gaps → add a new entry or a task
+6. Prepare     Pick CV version, write cover letter / answers (answer bank
+               insert, placeholders filled), attach files
+7. Apply       Mark applied (date, channel, email used) → follow-up reminders start
 ```
 
-### Flow C: Tracking & follow-up
+### Flow C: Track
 
-- **Today view** (phone): what needs action now. Gap questions to answer, drafts to review, follow-ups due, deadlines.
-- **Pipeline board** (desktop): columns by status, filters by company, status and date.
-- **Follow-up suggestions**, based on rules:
-  - No response 7–10 days after applying → polite check-in draft
-  - After an interview → thank-you note within 24h (uses your interview notes)
-  - Recruiter email received → suggested reply
-  - Offer / rejection → response templates (and, for a rejection: ask for feedback, stay in touch)
-- Emails are **drafted** in Applycator and **sent from your own mail client** (v1). See EMAIL.md.
+- Status changes from the board or the application; each change is logged on the timeline
+- Interviews added, prepared, debriefed
+- Reminders and the Today view drive what you do next
 
-## 4. CV handling
+---
 
-- **Input:** always a PDF (works for LaTeX, Word, Canva and anything else). Optionally also the source file (`.tex`, `.docx`) to store as a resource.
-- **Output (v1):** a **tailoring report**, not a replacement PDF. For each section: what to reorder, cut, add or reword, with the exact new text and its vault source. You apply the changes in your own tool (LaTeX, Word), so your design stays exactly as it is.
-- **Output (v2):**
-  - If the source is `.docx`: generate a modified `.docx` directly
-  - If the source is `.tex`: generate a patched `.tex` (diff) the user compiles
-  - Optional built-in templates (HTML/CSS → PDF) for people who don't care about their own design
-- Every tailored CV version is saved in the application folder.
+## 4. Phase 2–3: AI on top (later)
 
-## 5. AI behaviour
-
-| Task | Input | Output |
+| Manual feature (Phase 1) | AI automation (Phase 2) | Proactive (Phase 3) |
 |---|---|---|
-| Entry extraction | Document (PDF/text) | Draft entries + source spans |
-| Posting analysis | Posting snapshot | Requirements, inputs required, deadline, logistics |
-| Matching | Requirements + vault | Match matrix with strength + reasoning |
-| Gap questions | Weak/gap rows | ≤ 5 focused, answerable questions per round |
-| CV tailoring | Posting + match matrix + CV entries | Section-by-section suggestions, each linked to its source |
-| Cover letter | Posting + company info + match + "about me" | Draft (tone choice: formal / warm / concise), linked to sources |
-| Form answers | Each question (+ character limit) | Draft answer linked to sources |
-| Emails | Thread + application context | Draft reply / follow-up |
+| CV import helper | Extract all entries from a document automatically | Suggest new entries from your notes/debriefs |
+| Classify posting bullets | Classify requirements, infer hidden ones | Warn about deal-breakers (location, visa) |
+| Link evidence | Match vault → requirements, rate strength | Gap questions, a few per day |
+| Write cover letter / answers | Draft with linked sources, shown as inline suggestions in the editor | Detect weak answers before you submit |
+| CV version choice | CV tailoring report (what to change, per section) | |
+| Email templates | Personalised drafts | Classify incoming emails, propose status updates (EMAIL.md) |
+| Interview prep checklist | Prep brief: likely questions, stories to use | Remind + prepare before each round |
+| Debrief notes | Summarise, extract questions to the question log | Spot patterns across interviews |
 
-Rules: no unsupported claims; flag anything stretched; respect character limits; never reveal "logistics" entries such as salary unless the question asks for them.
+AI provider: Mistral (see ARCHITECTURE.md §5).
 
-## 6. MVP scope (v1)
+---
 
-**In:**
+## 5. Scope
 
-- Vault: document upload (PDF), entry extraction, manual & quick capture, editing
-- Company creation from name/website + careers page, ATS detection
-- Application from URL / shared link / pasted text; posting archive
-- Requirements + inputs-required extraction, match matrix, gap questions
-- Cover letter + form-answer drafts; CV tailoring report
-- Status pipeline, timeline, notes, resources, contacts
-- Follow-up reminders + email drafts (open in your own mail client)
-- Android (Galaxy S23), **local-only**: all data on the device, encrypted export/import for backup
+**Phase 1 (v1): Android, local-only, no AI**: everything in §2–3.
 
-**Out (later):**
+**Later:** AI (Phase 2–3), email routing, desktop app (same codebase), sync, multi-language, direct `.docx`/`.tex` CV output, job discovery from saved companies' boards.
 
-- Email routing / automatic status updates (v1.5, see EMAIL.md)
-- Direct `.docx` / `.tex` output (v2)
-- Interview prep (likely questions, company research brief, mock interview)
-- Job discovery / alerts from saved companies' boards
-- Analytics (response rate per CV version, time-to-response)
-- Multi-language
-- Desktop app (same codebase, Tauri) and sync between devices
-- Multi-user / public release
-
-## 7. Scale assumptions
+## 6. Scale assumptions
 
 - About 30 active applications, growing to a few hundred over time
 - Vault: a few hundred entries, tens of documents
 - Single user, single device in v1
 
-## 8. Decisions & open questions
+## 7. Decisions & open questions
 
 - [x] v1 is local-only: no backend, data on device
 - [x] No custom domain: email uses a dedicated forwarding mailbox (EMAIL.md)
-- [x] AI provider: Mistral
-- [ ] v1 device: Android only? (proposed)
-- [ ] Monthly AI budget cap
+- [x] AI provider: Mistral, in Phase 2
+- [x] Phase 1 ships without AI
+- [x] Editing: normal editor with free manual edits; AI suggestions later appear inline (no swipe review)
+- [ ] v1 device: Android only (proposed)
+- [ ] Status list: OK as proposed?
+- [ ] Interview types: anything missing for your field?

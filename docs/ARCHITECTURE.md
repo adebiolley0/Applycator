@@ -6,7 +6,7 @@
 |---|---|---|
 | D1 | One React + TypeScript codebase; Capacitor (Android), Tauri (desktop, later) | Accepted |
 | D2 | **v1 is local-only: all data stays on the device, no backend, no account** | Accepted |
-| D3 | AI provider: **Mistral** (La Plateforme API) | Accepted |
+| D3 | AI provider: **Mistral** (La Plateforme API), **from Phase 2**. Phase 1 has no AI | Accepted |
 | D4 | v1 runs on one device: Android (Galaxy S23); desktop is a later build of the same code | Proposed |
 | D5 | Sync between devices: later, as encrypted export/import first, then optional sync | Proposed |
 
@@ -155,11 +155,17 @@ See [JOB_SOURCES.md](JOB_SOURCES.md). The phone fetches directly using native HT
 
 ## 8. Build order
 
+**Phase 1: standalone (no AI)**
+
 1. Monorepo skeleton, storage + migrations, service interfaces, Android shell running on the S23
-2. Settings (API key, budget), backup export/import
-3. Vault: document upload → OCR → entry extraction, entry editing, quick capture
-4. Company + application creation, ATS adapters, posting archive, share target
-5. Analysis, match matrix, gap questions
-6. Drafts (cover letter, answers, CV report) with linked sources
-7. Pipeline, timeline, local reminders, follow-up drafts
-8. Email routing (v1.5) · Desktop build (v2)
+2. Backup export/import, settings, app lock
+3. Vault: documents, entry forms, CV import helper (local PDF text extraction with pdf.js), quick capture Inbox, answer bank
+4. Companies + applications, ATS adapters, posting archive, non-AI posting parser, share target
+5. Requirements review + evidence linking, "To submit" checklist, document editor
+6. Status pipeline, timeline, tasks, notes, contacts, resources
+7. Interviews + question log, calendar integration
+8. Reminders, Today view, email templates, board/list/calendar views, stats, full-text search (SQLite FTS5)
+
+**Phase 2–3: AI**: `packages/ai` (Mistral), then email routing (EMAIL.md). **Later:** desktop build, sync.
+
+Additional tables needed for Phase 1 (on top of §4): `answers` (answer bank), `interviews`, `interview_questions`, `tasks`, `notes`, `inbox_items`, `templates`. AI-only tables (`matches` by AI, `gap_questions`, `claims`) stay in the schema plan but are filled from Phase 2.
