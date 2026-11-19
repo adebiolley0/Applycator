@@ -75,8 +75,8 @@ Created from **company name / website + careers page** (or detected from a job l
 | **Posting** | Archived copy (text + original), fetched date, link |
 | **Requirements** | Checklist: must-have / nice-to-have / responsibility / logistics. Each can link to vault entries (your evidence) and be marked strong / weak / gap |
 | **To submit** | Required inputs: CV, cover letter, form questions (with character limits), files, references, assessments; each with status (todo / drafted / done) and deadline |
-| **Documents** | Cover letter and answers (editor, versions), **which CV version you sent**, other files sent |
-| **Interviews** | All rounds (see 2.4) |
+| **Documents** | Cover letter and answers (writing workspace, see 2.4), **which CV version you sent**, other files sent |
+| **Interviews** | All rounds (see 2.5) |
 | **Contacts** | People involved in this application |
 | **Tasks** | Your own to-dos with due dates ("ask Alex for referral", "finish take-home") |
 | **Notes** | Free notes, dated |
@@ -86,7 +86,47 @@ Created from **company name / website + careers page** (or detected from a job l
 **Status pipeline** (editable list):
 `Saved → Preparing → Applied → Screening → Interviewing → Offer → Accepted`, plus end states `Rejected` (with stage reached), `Withdrawn`, `Ghosted`, `Closed (posting removed)`.
 
-### 2.4 Interviews
+- **Accepted closes the application**, just like the other end states: it leaves the active pipeline, stops reminders, and becomes read-mostly (still searchable and reusable).
+- On Accepted, the app offers to go through your other active applications (withdraw them, with a polite withdrawal email template).
+
+### 2.4 Writing workspace (core feature)
+
+Applycator must be **the** place to draft and refine everything you submit as text: cover letters, form answers, short motivation statements, recruiter messages. Not a plain text box, but a workspace built for this job.
+
+Every text item in "To submit" (cover letter, each form question) opens in the workspace:
+
+**Editor**
+
+- Clean editor with light formatting (paragraphs, bold/italic, bullet lists); plain-text mode for forms that strip formatting
+- **Live length counter** against the limit (characters *and* words; turns amber near the limit, red over it). Limit taken from the ATS question or entered by hand
+- Autosave; no "save" button
+- Phone spell-check works; focus mode (hides everything except the text)
+
+**Context panel** (beside the editor on wide screens, a drawer on the phone)
+
+- The question / prompt itself, pinned on top
+- The posting text and your requirements list, with links to the evidence you attached
+- Vault search: insert or reference an entry
+- **Answer bank**: insert an existing answer (placeholders filled in)
+- **Past answers to similar questions** from your other applications (search by question text)
+
+**Iterating**
+
+- **Versions:** save a named version at any point ("v2, shorter", "more technical"); restore any version
+- **Compare** two versions side by side, with differences highlighted
+- Notes on a version ("Alex said the opening is too generic")
+- Status per item: `Draft → Ready → Submitted`. At **Submitted**, a locked snapshot is kept: what you actually sent, as sent, with date. Later edits create a new version and never change the snapshot
+- **Save to answer bank** (as a new answer or a new variant of an existing one)
+
+**Getting text out**
+
+- Copy to clipboard in one tap (plain text, matching what the form expects)
+- Export a cover letter as PDF / DOCX / TXT (a simple, clean letter layout with your name and contact details)
+- Share sheet (to email, to a messaging app, to Drive)
+
+**Phase 2 additions** (AI, later): inline suggestions in the same editor (accept / reject / edit), "shorten to fit the limit", "check against requirements", "which claims have no source?". Manual editing always stays first-class.
+
+### 2.5 Interviews
 
 Each round is a record:
 
@@ -100,17 +140,17 @@ Each round is a record:
 | Take-home | Brief, deadline, time spent, submission link/file |
 | Debrief | What went well / badly, questions asked, self-rating (1–5), follow-up promised |
 | Outcome | Passed / rejected / pending, feedback received |
-| Thank-you | Sent? (template, see 2.5) |
+| Thank-you | Sent? (template, see 2.6) |
 
 **Interview question log:** questions asked across all interviews are collected in one searchable list (by company, type, topic), so you can prepare for the next ones.
 
-### 2.5 Communication (Phase 1, no AI)
+### 2.6 Communication (Phase 1, no AI)
 
 - **Email templates** with placeholders filled from the application: follow-up after applying, thank-you after an interview, asking for feedback, accepting or declining. **Open in mail app** with recipient, subject and body pre-filled.
 - Sent messages are logged on the timeline (manual "mark as sent").
 - Email routing/ingestion: Phase 3 (see EMAIL.md).
 
-### 2.6 Reminders & Today view
+### 2.7 Reminders & Today view
 
 Rule-based, configurable reminders (local notifications):
 
@@ -123,7 +163,7 @@ Rule-based, configurable reminders (local notifications):
 
 **Today view** (home screen on the phone): overdue / today / upcoming, grouped by application.
 
-### 2.7 Overview & insights
+### 2.8 Overview & insights
 
 - Pipeline board (columns by status) and list view with filters/sort (status, priority, company, date, tag)
 - Calendar view (interviews, deadlines, follow-ups)
@@ -158,9 +198,10 @@ Rule-based, configurable reminders (local notifications):
 4. Review      You confirm/adjust each bullet: must / nice / responsibility / ignore
 5. Evidence    For each requirement, link vault entries (search + pick); mark
                strong / weak / gap. Gaps → add a new entry or a task
-6. Prepare     Pick CV version, write cover letter / answers (answer bank
-               insert, placeholders filled), attach files
-7. Apply       Mark applied (date, channel, email used) → follow-up reminders start
+6. Prepare     Pick CV version; draft and iterate on cover letter / answers in
+               the writing workspace (§2.4); attach files; mark items Ready
+7. Apply       Mark applied (date, channel, email used) → text items locked as
+               Submitted snapshots → follow-up reminders start
 ```
 
 ### Flow C: Track
@@ -207,6 +248,7 @@ AI provider: Mistral (see ARCHITECTURE.md §5).
 - [x] AI provider: Mistral, in Phase 2
 - [x] Phase 1 ships without AI
 - [x] Editing: normal editor with free manual edits; AI suggestions later appear inline (no swipe review)
-- [ ] v1 device: Android only (proposed)
-- [ ] Status list: OK as proposed?
-- [ ] Interview types: anything missing for your field?
+- [x] v1 device: Android only (desktop later, same codebase, data moved via export)
+- [x] Status list accepted; Accepted closes the application
+- [x] Writing workspace is a core Phase 1 feature (§2.4)
+- [ ] Interview types: refine later
