@@ -1,6 +1,6 @@
 # The iOS app
 
-The iOS app is the same code as the web app, inside a native shell made with Capacitor. The Xcode project is in [`app/ios/`](../app/ios/) and is checked in. Every push that touches it is compiled for the iOS Simulator on GitHub (Actions → *Build iOS app*), so the project is known to build.
+The iOS app is the same code as the web app, inside a native shell made with Capacitor. The Xcode project is in [`app/ios/`](../app/ios/) and is checked in. Every push that touches it is compiled and started in an iOS Simulator on GitHub (Actions → *Build iOS app*), so the project is known to build and launch.
 
 ## What you need
 
@@ -53,8 +53,9 @@ Plugins in use: App (links), Browser (Google sign-in), Filesystem and Share (exp
 
 ## What has and has not been checked
 
-- **Checked:** the project compiles for the Simulator with all plugins (CI); the same web code passes the end-to-end tests in a browser at phone size.
-- **Not yet checked on a real device or Simulator by hand:** this work was done on a machine without Xcode. On the first run, look at: the keyboard on the writing workspace, the return from Google sign-in, file export through the share sheet, and reminder notifications.
+- **Checked on GitHub's Macs, on every change to the native side:** the project compiles with all plugins; the app is installed and started in an iPhone simulator, is still running after 20 seconds, and a picture of its first screen is kept (Actions → *Build iOS app* → artifact `applycator-ios-first-screen`). That picture shows the welcome screen in the new design.
+- **Checked in a browser at phone size:** everything the app does, through the end-to-end tests and the accessibility audit. It is the same code.
+- **Not checked yet, because it needs hands on a device or the Simulator:** this work was done on a machine without Xcode. On the first run, look at: the keyboard on the writing workspace, the return from Google sign-in, the session surviving a restart (Keychain), file export through the share sheet, and reminder notifications (the phone asks for permission the first time there is something to remind about, not at launch).
 
 ## Shipping it
 

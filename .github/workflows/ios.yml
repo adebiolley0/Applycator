@@ -60,6 +60,14 @@ jobs:
             if xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b; then DEVICE="$UDID"; break; fi
           done
           test -n "$DEVICE"
+          WHERE=$(xcrun simctl list devices --json | python3 -c "
+          import json, sys
+          for runtime, devices in json.load(sys.stdin)['devices'].items():
+              for d in devices:
+                  if d['udid'] == sys.argv[1]:
+                      print(d['name'], '(' + runtime.split('.')[-1].replace('-', ' ', 1).replace('-', '.') + ')')
+          " "$DEVICE")
+          echo "Simulator: $WHERE"
           xcrun simctl install "$DEVICE" "$APP"
           xcrun simctl launch "$DEVICE" app.applycator
           sleep 20
@@ -68,6 +76,7 @@ jobs:
           xcrun simctl spawn "$DEVICE" launchctl list > "$RUNNER_TEMP/processes.txt"
           grep app.applycator "$RUNNER_TEMP/processes.txt"
           xcrun simctl shutdown "$DEVICE"
+          echo "The app started on **$WHERE** and was still running after 20 seconds. A picture of its first screen is in the artifact applycator-ios-first-screen." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
