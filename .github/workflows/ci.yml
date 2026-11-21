@@ -1,0 +1,65 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Known vulnerabilities in dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  app:
+    name: App (unit tests, sync against the real backend, browser run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: npm ci
+        working-directory: app
+      - run: npm run typecheck
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - name: Install a browser for the end-to-end run
+        run: |
+          npm install --global playwright
+          playwright install --with-deps chromium
+      - name: End-to-end (local use, then accounts and sync on two devices)
+        working-directory: app
+        run: |
+          export NODE_PATH="$(npm root --global)"
+          npm run e2e
+      - name: Known vulnerabilities in dependencies
+        working-directory: app
+        run: npm audit --omit=dev --audit-level=high

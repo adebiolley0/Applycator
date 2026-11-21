@@ -180,7 +180,7 @@ export function AccountPage() {
           {(devices ?? []).map((d) => (
             <Row
               key={d.id}
-              icon={d.platform === 'web' ? <Laptop {...ICON} aria-hidden /> : <Smartphone {...ICON} aria-hidden />}
+              icon={d.platform !== 'web' || /iOS|iPhone|iPad|Android/.test(d.deviceName) ? <Smartphone {...ICON} aria-hidden /> : <Laptop {...ICON} aria-hidden />}
               title={
                 <>
                   {d.deviceName} {d.current && <span className="badge badge-good">This device</span>}
@@ -271,7 +271,7 @@ export function AccountPage() {
             {(activity ?? []).map((e, i) => (
               <div key={i} className="timeline-item">
                 <time>{fmtDate(e.at, true)}</time>
-                {e.event}
+                <span>{e.event}</span>
                 <span className="small muted" style={{ display: 'block' }}>
                   {[e.device, e.ip].filter(Boolean).join(' · ')}
                 </span>

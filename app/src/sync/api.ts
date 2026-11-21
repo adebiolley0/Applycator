@@ -270,13 +270,7 @@ const useBase64 = () => Capacitor.isNativePlatform();
 
 export async function uploadFile(collection: string, id: string, blob: Blob): Promise<void> {
   const path = `/v1/blobs/${collection}/${encodeURIComponent(id)}`;
-  const exists = await authorized('HEAD', path, {}).then(
-    () => true,
-    (e) => {
-      if (e instanceof ApiError && e.status === 404) return false;
-      throw e;
-    },
-  );
+  const { exists } = await api<{ exists: boolean }>('GET', `${path}?format=meta`);
   if (exists) return;
   if (useBase64()) await api('PUT', path, { body: { data: await toBase64(blob) } });
   else await api('PUT', path, { rawBody: blob, headers: { 'content-type': 'application/octet-stream' } });

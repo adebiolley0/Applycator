@@ -12,8 +12,11 @@
  *   npm run admin -- maintenance
  *   npm run admin -- backup <file>
  *   npm run admin -- new-epoch               (after restoring a backup: makes devices re-upload what they hold)
+ *   npm run admin -- rekey                   (after adding a new first key to DATA_ENCRYPTION_KEYS: re-encrypts everything with it)
  */
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { backup, DatabaseSync } from 'node:sqlite';
+import { blobPath } from './blobs.ts';
 import { loadConfig } from './config.ts';
 import { createContext } from './context.ts';
 import { deleteAccount } from './account/routes.ts';
@@ -134,8 +137,30 @@ switch (command) {
     console.log(`Done for ${n} account${n === 1 ? '' : 's'}. Devices will upload anything the server is missing the next time they sync.`);
     break;
   }
+  case 'rekey': {
+    // Records and files written with an older key are rewritten with the current one, so the old key can be retired.
+    let records = 0;
+    for (const r of db.all<{ user_id: string; collection: string; id: string; body: Uint8Array }>('SELECT user_id, collection, id, body FROM records WHERE body IS NOT NULL')) {
+      if (!ctx.box.needsRekey(r.body)) continue;
+      const context = `record|${r.user_id}|${r.collection}|${r.id}`;
+      db.run('UPDATE records SET body = ? WHERE user_id = ? AND collection = ? AND id = ?', ctx.box.seal(ctx.box.open(r.body, context), context), r.user_id, r.collection, r.id);
+      records++;
+    }
+    let files = 0;
+    for (const b of db.all<{ user_id: string; collection: string; id: string }>('SELECT user_id, collection, id FROM blobs')) {
+      const file = blobPath(ctx, b.user_id, b.collection, b.id);
+      const sealed = readFileSync(file);
+      if (!ctx.box.needsRekey(sealed)) continue;
+      const context = `blob|${b.user_id}|${b.collection}|${b.id}`;
+      writeFileSync(`${file}.tmp`, ctx.box.seal(ctx.box.open(sealed, context), context), { mode: 0o600 });
+      renameSync(`${file}.tmp`, file);
+      files++;
+    }
+    console.log(`Re-encrypted ${records} record${records === 1 ? '' : 's'} and ${files} file${files === 1 ? '' : 's'} with key "${config.dataKeys[0].id}". Once this reports 0 and 0, older keys can be removed from DATA_ENCRYPTION_KEYS.`);
+    break;
+  }
   default:
-    console.log('Commands: users | user <email> | verify <email> | disable <email> | enable <email> | signout <email> | delete <email> --yes | audit [count] | maintenance | backup <file> | new-epoch');
+    console.log('Commands: users | user <email> | verify <email> | disable <email> | enable <email> | signout <email> | delete <email> --yes | audit [count] | maintenance | backup <file> | new-epoch | rekey');
     process.exitCode = command ? 1 : 0;
 }
 db.close();

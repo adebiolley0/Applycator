@@ -3,7 +3,7 @@ name: Build Android app
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', '.github/workflows/android.yml']
+    paths: ['app/**', 'shared/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 jobs:
@@ -16,11 +16,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: npm test
       - run: npm run build
       - run: npx cap sync android
       - uses: actions/setup-java@v4

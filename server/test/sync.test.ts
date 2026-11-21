@@ -260,6 +260,8 @@ describe('files', () => {
 
     const laptop = await signIn(s, 'files@example.com', 2);
     assert.equal((await laptop.request('HEAD', '/v1/blobs/documents/doc1')).status, 200);
+    assert.deepEqual((await laptop.get('/v1/blobs/documents/doc1?format=meta')).body.exists, true);
+    assert.deepEqual((await laptop.get('/v1/blobs/documents/nothing-here?format=meta')).body, { exists: false });
     const down = await laptop.get('/v1/blobs/documents/doc1');
     assert.equal(down.status, 200);
     assert.deepEqual(down.raw, pdf);
@@ -308,6 +310,7 @@ describe('files', () => {
     const stranger = await signUp(s, 'nosy@example.com');
     assert.equal((await stranger.get('/v1/blobs/documents/doc1')).status, 404);
     assert.equal((await stranger.request('HEAD', '/v1/blobs/documents/doc1')).status, 404);
+    assert.deepEqual((await stranger.get('/v1/blobs/documents/doc1?format=meta')).body, { exists: false });
     assert.equal((await new Client(s).get('/v1/blobs/documents/doc1')).status, 401);
   });
 

@@ -179,3 +179,21 @@ describe('cryptography', () => {
     assert.match(passwordProblem('x'.repeat(300), 10)!, /at most/);
   });
 });
+
+describe('operations', () => {
+  test('one account cannot hold an unlimited number of waiting requests', async () => {
+    const { ChangeHub } = await import('../src/sync/hub.ts');
+    const hub = new ChangeHub();
+    const never = new AbortController().signal;
+    for (let i = 0; i < 20; i++) void hub.wait('user-a', 60_000, never);
+    assert.equal(hub.waiting, 20);
+    const started = Date.now();
+    await hub.wait('user-a', 60_000, never);
+    assert.ok(Date.now() - started < 1000, 'the 21st does not wait');
+    void hub.wait('user-b', 60_000, never);
+    assert.equal(hub.waiting, 21, 'other accounts are unaffected');
+    hub.notify('user-a');
+    hub.notify('user-b');
+    assert.equal(hub.waiting, 0);
+  });
+});

@@ -97,10 +97,15 @@ export function blobRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.get('/v1/blobs/:collection/:id', { config: { rateLimit: { max: 300, timeWindow: 60_000 } } }, async (req, reply) => {
     const auth = await requireAuth(ctx, req);
     const { collection, id } = parse(Params, req.params);
-    const { format } = parse(z.object({ format: z.enum(['raw', 'base64']).default('raw') }), req.query);
+    const { format } = parse(z.object({ format: z.enum(['raw', 'base64', 'meta']).default('raw') }), req.query);
+    void reply.header('cache-control', 'private, no-store');
+    if (format === 'meta') {
+      // "Is it there?" without an error status, so a normal check does not litter the browser console.
+      const row = db.get<{ size: number; sha256: string }>('SELECT size, sha256 FROM blobs WHERE user_id = ? AND collection = ? AND id = ?', auth.userId, collection, id);
+      return row ? { exists: true, size: row.size, sha256: row.sha256 } : { exists: false };
+    }
     const data = readBlob(ctx, auth.userId, collection, id);
     if (!data) throw notFound('This file is not on the server.');
-    void reply.header('cache-control', 'private, no-store');
     if (format === 'base64') return { data: data.toString('base64'), size: data.length };
     // Never let a browser interpret an uploaded file as a page.
     return reply

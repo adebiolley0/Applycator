@@ -1,7 +1,7 @@
 import type { AccountUser, ActivityEvent, SessionInfo } from '../../../shared/protocol';
 import { saveOrShare } from '../core/export';
 import { api, apiRaw, forgetTokens } from './api';
-import { stopSync } from './engine';
+import { startSync, stopSync } from './engine';
 import { rememberUser } from './session';
 import { wipeDevice } from '../db';
 
@@ -45,8 +45,14 @@ export async function exportAccount(): Promise<void> {
 
 /** Erases the account on the server, then everything on this device. */
 export async function deleteAccount(currentPassword: string | undefined): Promise<void> {
-  await api('POST', '/v1/account/delete', { body: { confirm: 'DELETE', currentPassword: currentPassword || undefined } });
+  // Stop syncing first, so no request is under way against an account that is about to disappear.
   stopSync();
+  try {
+    await api('POST', '/v1/account/delete', { body: { confirm: 'DELETE', currentPassword: currentPassword || undefined } });
+  } catch (e) {
+    startSync();
+    throw e;
+  }
   await forgetTokens();
   await wipeDevice();
 }

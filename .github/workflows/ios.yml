@@ -1,0 +1,51 @@
+name: Build iOS app
+
+# Builds the app for the iOS Simulator (no signing needed), to prove the Xcode project and
+# its plugins compile. macOS runners are costly, so this only runs when the native side changes.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'app/ios/**'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/capacitor.config.ts'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build for the iOS Simulator
+        working-directory: app/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tail -n 60
+      - name: Package the simulator build
+        working-directory: app/ios/App/build/Build/Products/Debug-iphonesimulator
+        run: zip -qr "$RUNNER_TEMP/Applycator-simulator.zip" App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: applycator-ios-simulator
+          path: ${{ runner.temp }}/Applycator-simulator.zip
+          if-no-files-found: error

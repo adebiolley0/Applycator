@@ -41,7 +41,7 @@ const backend = await startBackend();
 const browser = await chromium.launch();
 const context = await browser.newContext({ ...devices['Galaxy S9+'], acceptDownloads: true });
 const page = await context.newPage();
-const { errors, shot, step } = watch(page, shots);
+const { errors, unexpected, shot, step } = watch(page, shots);
 const base = `${backend.url}/`;
 // Autosave runs shortly after typing stops: wait for it to start, then to finish.
 const saved = async () => {
@@ -387,7 +387,7 @@ try {
   assert.equal(await pub.getByRole('button', { name: 'Gap' }).getAttribute('aria-pressed'), 'true');
   await step('AI: evidence suggested, reviewed and applied');
 
-  assert.deepEqual(errors, [], 'no console errors');
+  assert.deepEqual(unexpected(), [], 'no console errors');
   console.log('\nAll smoke checks passed.');
 } catch (e) {
   if (shots) await page.screenshot({ path: join(shots, 'FAILURE.png') });
