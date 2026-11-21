@@ -146,7 +146,7 @@ server/src/
 
 The reasoning for each rule is in [SECURITY.md](SECURITY.md); this is the shape.
 
-- **Sign-up** with email + password; the address is confirmed with an emailed code before any session exists. **Or Google**, which needs no password.
+- **Sign-up** with email + password; the address is confirmed with an emailed code before any session exists, and the code only works on the device that signed up (or that has since signed in with the password). **Or Google**, which needs no password, for Gmail and Google Workspace addresses.
 - **Two tokens.** A short-lived access token (10 minutes) authorises requests. A long-lived refresh token gets new access tokens, changes on every use, and ends the session if an old one is ever replayed.
 - **Where the refresh token lives** depends on the device: in browsers, in a cookie that scripts cannot read; in the phone apps, in the Keychain / Keystore.
 - **One session per device**, listed in the app with last use; any can be ended from any other. A password change ends all the others.

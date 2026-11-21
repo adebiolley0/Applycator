@@ -12,7 +12,7 @@ import { Email, clearRefreshCookie, metaOf, parse, requireAuth } from '../http.t
 import { mails } from '../mail.ts';
 import { hashPassword, passwordProblem, verifyPassword } from '../auth/passwords.ts';
 import { revokeAllSessions, revokeSession, type Authenticated, type SessionRow } from '../auth/sessions.ts';
-import { clearLoginFailures, findUserByEmail, findUserById, issueCode, loginLockRemaining, recordLoginFailure, redeemCode, toAccountUser, type UserRow } from '../auth/users.ts';
+import { beginLoginAttempt, clearLoginFailures, findUserByEmail, findUserById, issueCode, redeemCode, toAccountUser, type UserRow } from '../auth/users.ts';
 
 const RECENT_SIGN_IN_MS = 15 * 60_000;
 const Password = z.string().min(1).max(1000);
@@ -35,11 +35,11 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
   async function assertReauthenticated(auth: Authenticated, user: UserRow, currentPassword: string | undefined, meta: { ip: string; userAgent: string }) {
     if (user.password_hash) {
       if (!currentPassword) throw new ApiError(403, 'reauth_required', 'Enter your password to continue.');
-      const locked = loginLockRemaining(ctx, user.email);
-      if (locked > 0) throw new ApiError(429, 'account_locked', 'Too many failed attempts. Wait a little and try again.', { retryAfter: locked });
+      // Counted before it is checked, like a sign-in: a stolen session must not allow unlimited guesses at the password.
+      const attempt = beginLoginAttempt(ctx, user.email);
+      if (!attempt.allowed) throw new ApiError(429, 'account_locked', 'Too many failed attempts. Wait a little and try again.', { retryAfter: attempt.retryAfter });
       const { ok } = await verifyPassword(currentPassword, user.password_hash, config.password.argon, ctx.keys.pepper);
       if (!ok) {
-        recordLoginFailure(ctx, user.email);
         ctx.audit({ event: 'login_failed', userId: user.id, sessionId: auth.session.id, ...meta, detail: { during: 'reauthentication' } });
         throw new ApiError(403, 'invalid_credentials', 'That password is not right.');
       }

@@ -191,7 +191,7 @@ An account is optional. It exists for one reason: **the same data on all your de
 
 | | |
 |---|---|
-| **Getting in** | Email + password (the address is confirmed with a code), or "Continue with Google". Forgot password → a code by email |
+| **Getting in** | Email + password (the address is confirmed with a code, entered on the device that asked for the account), or "Continue with Google" for Gmail and Google Workspace addresses. Forgot password → a code by email |
 | **First device** | What is already on the device is added to the new account. Nothing is lost by signing up late |
 | **Next device** | Sign in; everything arrives, including uploaded documents. From then on a change made on one device shows on the others within a second or two |
 | **Offline** | Keep working. Changes wait on the device and are sent when the connection returns. A small indicator says *In sync*, *Syncing…* or *Offline*, and how many changes are waiting |

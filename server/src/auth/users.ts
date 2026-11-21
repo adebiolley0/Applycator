@@ -84,6 +84,23 @@ const MAX_PER_HOUR = 6;
 const codeHash = (ctx: Ctx, purpose: CodePurpose, userId: string, code: string) => hmacHex(ctx.keys.lookup, `code|${purpose}|${userId}|${code}`);
 
 /**
+ * Ties the confirmation of a new account to the sign-up that set its password.
+ *
+ * Anyone can sign up with anyone's address; only the owner of the mailbox gets the code. But a
+ * code alone cannot say WHICH sign-up it confirms: if a second person signs up for the same
+ * address while the first is still waiting for the email, the code would confirm an account
+ * that now has the second person's password. So the device that signed up is handed this value,
+ * derived from the account and the password hash just stored, and must send it back with the
+ * code. A later sign-up changes the hash, and with it the value: the earlier device's
+ * confirmation stops working instead of confirming somebody else's password.
+ */
+export const signupTicket = (ctx: Ctx, user: { id: string; password_hash: string | null }) =>
+  hmacHex(ctx.keys.lookup, `signup|${user.id}|${user.password_hash ?? ''}`);
+
+/** Looks like a sign-up ticket and never matches one: for answers that must not reveal whether an address has an account. */
+export const decoySignupTicket = (ctx: Ctx) => hmacHex(ctx.keys.lookup, `signup|none|${randomUUID()}`);
+
+/**
  * Creates a new code and cancels earlier ones for the same purpose.
  * Returns null when codes were requested too often; callers then behave as if one was sent.
  */
@@ -148,29 +165,37 @@ const FORGET_AFTER_MS = 3_600_000;
 
 const emailKey = (ctx: Ctx, email: string) => hmacHex(ctx.keys.lookup, `throttle|${normalizeEmail(email)}`);
 
-/** Seconds the address is still locked for, or 0. */
-export function loginLockRemaining(ctx: Ctx, email: string): number {
-  const row = ctx.db.get<{ locked_until: number }>('SELECT locked_until FROM login_throttle WHERE email_hash = ?', emailKey(ctx, email));
-  const left = (row?.locked_until ?? 0) - ctx.now();
-  return left > 0 ? Math.ceil(left / 1000) : 0;
-}
-
-/** Records a wrong password. Returns how long the address is now locked for (0 = not locked). */
-export function recordLoginFailure(ctx: Ctx, email: string): number {
+/**
+ * Counts a password attempt BEFORE the password is checked, and says whether it may go ahead.
+ *
+ * Checking a password takes a moment (the hash is slow on purpose). If the count were only
+ * raised afterwards, any number of guesses sent at the same instant would all be checked before
+ * the first one was counted. Counting first means each guess is on the books before any of them
+ * is answered. A correct password then clears the count (clearLoginFailures); a wrong one leaves it.
+ *
+ * `lockSec` is how long the address is locked for if this attempt turns out wrong (0 = not locked).
+ */
+export function beginLoginAttempt(ctx: Ctx, email: string): { allowed: true; lockSec: number } | { allowed: false; retryAfter: number } {
   const key = emailKey(ctx, email);
   const now = ctx.now();
-  const row = ctx.db.get<{ failures: number; updated_at: number }>('SELECT failures, updated_at FROM login_throttle WHERE email_hash = ?', key);
-  const failures = (row && now - row.updated_at < FORGET_AFTER_MS ? row.failures : 0) + 1;
-  const lockSec = failures < FREE_FAILURES ? 0 : Math.min(MAX_LOCK_SEC, 60 * 2 ** (failures - FREE_FAILURES));
-  ctx.db.run(
-    `INSERT INTO login_throttle (email_hash, failures, locked_until, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (email_hash) DO UPDATE SET failures = excluded.failures, locked_until = excluded.locked_until, updated_at = excluded.updated_at`,
-    key,
-    failures,
-    lockSec ? now + lockSec * 1000 : 0,
-    now,
-  );
-  return lockSec;
+  return ctx.db.tx(() => {
+    const row = ctx.db.get<{ failures: number; locked_until: number; updated_at: number }>(
+      'SELECT failures, locked_until, updated_at FROM login_throttle WHERE email_hash = ?',
+      key,
+    );
+    if (row && row.locked_until > now) return { allowed: false, retryAfter: Math.ceil((row.locked_until - now) / 1000) } as const;
+    const failures = (row && now - row.updated_at < FORGET_AFTER_MS ? row.failures : 0) + 1;
+    const lockSec = failures < FREE_FAILURES ? 0 : Math.min(MAX_LOCK_SEC, 60 * 2 ** (failures - FREE_FAILURES));
+    ctx.db.run(
+      `INSERT INTO login_throttle (email_hash, failures, locked_until, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (email_hash) DO UPDATE SET failures = excluded.failures, locked_until = excluded.locked_until, updated_at = excluded.updated_at`,
+      key,
+      failures,
+      lockSec ? now + lockSec * 1000 : 0,
+      now,
+    );
+    return { allowed: true, lockSec } as const;
+  });
 }
 
 export function clearLoginFailures(ctx: Ctx, email: string): void {

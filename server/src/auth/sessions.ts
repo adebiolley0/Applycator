@@ -214,7 +214,8 @@ export async function authenticate(ctx: Ctx, accessToken: string): Promise<Authe
     userId,
   );
   const now = ctx.now();
-  if (!session || session.revoked_at || now > session.absolute_expires_at) throw expired();
+  // A session ends when it has not been used for too long, as well as at its absolute end.
+  if (!session || session.revoked_at || now > session.idle_expires_at || now > session.absolute_expires_at) throw expired();
   if (session.user_status !== 'active') throw new ApiError(403, 'account_disabled', 'This account is disabled.');
   return { userId, session };
 }

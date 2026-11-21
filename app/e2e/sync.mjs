@@ -240,7 +240,35 @@ try {
   assert.match((await backend.latestEmail('ada@gmail.com')).subject, /account was deleted/);
   await onTablet.step('the account was deleted from the server and the device');
 
-  for (const [name, w] of [['laptop', onLaptop], ['phone', onPhone], ['tablet', onTablet]]) assert.deepEqual(w.unexpected(), [], `no unexpected console errors on the ${name}`);
+  // --- An account asked for on one device is confirmed on another: the code alone is not enough there
+  const desk = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
+  const pocket = await (await browser.newContext({ ...devices['iPhone 14'] })).newPage();
+  const onPocket = watch(pocket, shots && join(shots, 'pocket'));
+  await desk.goto(`${base}#/signup`);
+  await desk.getByLabel('Your name').fill('Sam Roe');
+  await desk.getByLabel('Email').fill('sam@example.com');
+  await desk.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await desk.getByRole('checkbox').check();
+  await desk.getByRole('button', { name: 'Create account' }).click();
+  await desk.getByRole('heading', { name: 'Check your email' }).waitFor();
+  // Sam reads the email on the phone and opens the app there instead.
+  await pocket.goto(`${base}#/verify?email=${encodeURIComponent('sam@example.com')}`);
+  await pocket.getByText('the code only works on the device that asked for the account').waitFor();
+  await onPocket.shot('01-code-needs-sign-in');
+  await pocket.getByRole('link', { name: 'Sign in here' }).click();
+  await pocket.getByRole('heading', { name: 'Welcome back' }).waitFor();
+  await pocket.getByLabel('Email', { exact: true }).fill('sam@example.com');
+  await pocket.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  onPocket.allow(/status of 403/);
+  await pocket.getByRole('button', { name: 'Sign in' }).click();
+  await pocket.getByRole('heading', { name: 'Check your email' }).waitFor();
+  assert.equal(await pocket.getByText('the code only works on the device that asked for the account').count(), 0, 'having signed in, this device may confirm');
+  await pocket.getByLabel('Code').fill(await backend.codeFor('sam@example.com'));
+  await pocket.getByRole('button', { name: 'Confirm' }).click();
+  await pocket.getByText('No applications yet').waitFor();
+  await onPocket.step('an account asked for on one device is confirmed on another after signing in there');
+
+  for (const [name, w] of [['laptop', onLaptop], ['phone', onPhone], ['tablet', onTablet], ['second phone', onPocket]]) assert.deepEqual(w.unexpected(), [], `no unexpected console errors on the ${name}`);
   console.log('\nAll sync checks passed.');
 } catch (e) {
   if (shots) {

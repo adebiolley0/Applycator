@@ -100,10 +100,10 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
     let status = 500;
     let code: ApiErrorCode = 'internal';
     let message = 'Something went wrong on the server.';
-    let extra: Pick<ApiErrorBody['error'], 'retryAfter' | 'fields'> = {};
+    let extra: Pick<ApiErrorBody['error'], 'retryAfter' | 'fields' | 'pending'> = {};
     if (err instanceof ApiError) {
       ({ status, code, message } = err);
-      extra = { retryAfter: err.retryAfter, fields: err.fields };
+      extra = { retryAfter: err.retryAfter, fields: err.fields, pending: err.pending };
     } else if (err.statusCode === 413 || err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
       [status, code, message] = [413, 'payload_too_large', 'That is too large to send in one request.'];
     } else if (typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500) {

@@ -6,14 +6,17 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly retryAfter?: number;
   readonly fields?: Record<string, string>;
+  /** With `email_not_verified`: what the device needs to send back with the emailed code. */
+  readonly pending?: string;
 
-  constructor(status: number, code: ApiErrorCode, message: string, extra: { retryAfter?: number; fields?: Record<string, string> } = {}) {
+  constructor(status: number, code: ApiErrorCode, message: string, extra: { retryAfter?: number; fields?: Record<string, string>; pending?: string } = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.retryAfter = extra.retryAfter;
     this.fields = extra.fields;
+    this.pending = extra.pending;
   }
 }
 

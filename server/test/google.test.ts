@@ -188,6 +188,39 @@ describe('sign in with Google', () => {
     assert.equal((await existing.get('/v1/account')).status, 200);
   });
 
+  test('Google is only believed about addresses it answers for: Gmail and Google Workspace', async () => {
+    // A Google account can be registered with any address. Google checked that address once,
+    // but does not run the mailbox, so it cannot say who owns it today.
+    const owner = await signUp(s, 'person@company.example');
+    google.person = { sub: 'g-somebody-else', email: 'person@company.example', email_verified: true, name: 'Not The Owner' };
+    const refused = await throughGoogle(s, new Client(s));
+    assert.equal(returned(refused.back).params.get('error'), 'email_not_vouched');
+    assert.equal(returned(refused.back).params.get('ticket'), null);
+    assert.equal((await owner.get('/v1/account')).body.user.google.linked, false, 'nothing was attached to the existing account');
+
+    // Nor is an account created for such an address, where it could lie in wait for the real owner.
+    google.person = { sub: 'g-squatter', email: 'future.user@company.example', email_verified: true, name: 'Squatter' };
+    assert.equal(returned((await throughGoogle(s, new Client(s))).back).params.get('error'), 'email_not_vouched');
+    assert.equal(s.ctx.db.get("SELECT 1 FROM users WHERE email = 'future.user@company.example'"), undefined);
+
+    // A Google Workspace account says which organisation it belongs to, and is accepted.
+    google.person = { sub: 'g-workspace', email: 'colleague@company.example', email_verified: true, name: 'Colleague', hd: 'company.example' };
+    const { auth } = await signInWithGoogle(s, 7);
+    assert.equal(auth.user.email, 'colleague@company.example');
+
+    // The owner can still connect that first Google account themselves, signed in, from settings.
+    google.person = { sub: 'g-somebody-else', email: 'person@company.example', email_verified: true, name: 'The Owner After All' };
+    const verifier = randomToken(32);
+    const intent = await owner.post('/v1/account/google/link', { platform: 'web', challenge: pkceChallenge(verifier), origin: WEB });
+    const start = new URL(intent.body.url);
+    const linked = await throughGoogle(s, new Client(s), { startUrl: start.pathname + start.search });
+    assert.equal(returned(linked.back).params.get('linked'), '1');
+    assert.equal((await owner.get('/v1/account')).body.user.google.linked, true);
+    // ...and from then on signs in with it, because the account is found by Google's identifier, not by the address.
+    const { auth: later } = await signInWithGoogle(s, 8);
+    assert.equal(later.user.id, (await owner.get('/v1/account')).body.user.id);
+  });
+
   test('an unconfirmed password cannot be used to hijack a later Google account', async () => {
     // Someone registers the victim's address with a password they know, and never confirms it.
     await new Client(s).post('/v1/auth/signup', { email: 'victim@gmail.com', password: 'attacker-knows-this-1', acceptTerms: true });

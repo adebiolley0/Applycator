@@ -47,6 +47,19 @@ describe('sync', () => {
     assert.equal(again.body.next, 1);
   });
 
+  test('names that mean something to JavaScript itself are refused as field names', async () => {
+    for (const name of ['__proto__', 'constructor', 'prototype']) {
+      const res = await push(phone, [put('notes', 'n-reserved', { applicationId: 'a1', text: 'x' }, 0, [name])]);
+      assert.equal(res.status, 400, name);
+    }
+    // The same inside the record itself. (Sent as text: in JavaScript source such a key would not be an ordinary one.)
+    const raw = `{"deviceId":"device-1-abcdefgh","changes":[{"op":"put","collection":"notes","id":"n-reserved","base":0,"fields":null,"data":{"id":"n-reserved","text":"x","__proto__":{"polluted":true}}}]}`;
+    const res = await s.app.inject({ method: 'POST', url: '/v1/sync/push', headers: { authorization: `Bearer ${phone.token}`, 'content-type': 'application/json' }, payload: raw });
+    assert.equal(res.statusCode, 400);
+    assert.equal((await pull(phone)).body.changes.some((c) => c.id === 'n-reserved'), false, 'nothing was stored');
+    assert.equal(({} as Record<string, unknown>).polluted, undefined, 'nothing leaked into every object');
+  });
+
   test('an update from the device that has the latest version replaces the record', async () => {
     const res = await push(laptop, [put('notes', 'n1', { applicationId: 'a1', text: 'Call back on Tuesday' }, 1, ['text'])]);
     assert.deepEqual(res.body.results, [{ collection: 'notes', id: 'n1', status: 'ok', seq: 2 }]);

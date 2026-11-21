@@ -80,7 +80,19 @@ export interface ApiErrorBody {
     retryAfter?: number;
     /** Per-field problems for `invalid_request`. */
     fields?: Record<string, string>;
+    /** With `email_not_verified`: send this back with the emailed code (see SignUpResponse). */
+    pending?: string;
   };
+}
+
+/**
+ * The answer to a sign-up, the same whether or not the address already had an account.
+ * `pending` belongs to this sign-up: the device keeps it and sends it with the emailed code,
+ * so that a code can only confirm the sign-up made on the device that enters it.
+ */
+export interface SignUpResponse {
+  status: 'verification_required';
+  pending: string;
 }
 
 // ---------------------------------------------------------------------------------------------

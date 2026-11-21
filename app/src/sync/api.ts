@@ -7,6 +7,8 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly retryAfter?: number;
   readonly fields?: Record<string, string>;
+  /** With `email_not_verified`: what to send back with the emailed code. */
+  readonly pending?: string;
 
   constructor(status: number, body: ApiErrorBody['error']) {
     super(body.message);
@@ -15,6 +17,7 @@ export class ApiError extends Error {
     this.code = body.code;
     this.retryAfter = body.retryAfter;
     this.fields = body.fields;
+    this.pending = body.pending;
   }
 }
 

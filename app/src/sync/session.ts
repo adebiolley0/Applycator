@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { AccountUser, AuthResponse, DeviceInfo, ServerInfo } from '../../../shared/protocol';
+import type { AccountUser, AuthResponse, DeviceInfo, ServerInfo, SignUpResponse } from '../../../shared/protocol';
 import { db, getLocal, setLocal, wipeDevice } from '../db';
 import { uid } from '../core/domain';
 import { ApiError, adoptTokens, api, configureApi, currentRefreshToken, forgetTokens, platform, tokenTransport } from './api';
@@ -126,17 +126,67 @@ export async function rememberUser(user: AccountUser): Promise<void> {
 
 export const serverInfo = (signal?: AbortSignal) => api<ServerInfo>('GET', '/v1/info', { auth: false, signal });
 
-export const signUp = (input: { email: string; password: string; name: string }) =>
-  api('POST', '/v1/auth/signup', { auth: false, body: { ...input, acceptTerms: true } });
+/*
+ * Confirming a new account takes two things: the code from the email, and the ticket the server
+ * gave THIS device when it signed up (or signed in to the still unconfirmed account). The ticket
+ * is what stops a code from confirming a sign-up somebody else made for the same address.
+ * It is kept for the browser session, so reloading the page does not lose it.
+ */
+const tickets = new Map<string, string>();
+const ticketKey = (email: string) => `applycator.pending.${email.trim().toLowerCase()}`;
+
+function rememberTicket(email: string, ticket: string | undefined): void {
+  if (!ticket) return;
+  tickets.set(ticketKey(email), ticket);
+  try {
+    sessionStorage.setItem(ticketKey(email), ticket);
+  } catch {
+    // Private windows and some web views have no session storage; the copy in memory is enough until a reload.
+  }
+}
+
+function ticketFor(email: string): string {
+  const key = ticketKey(email);
+  try {
+    return tickets.get(key) ?? sessionStorage.getItem(key) ?? '';
+  } catch {
+    return tickets.get(key) ?? '';
+  }
+}
+
+function forgetTicket(email: string): void {
+  tickets.delete(ticketKey(email));
+  try {
+    sessionStorage.removeItem(ticketKey(email));
+  } catch {
+    // Nothing to remove.
+  }
+}
+
+/** Whether this device can confirm that address (it signed up, or signed in, here). */
+export const canConfirm = (email: string) => ticketFor(email) !== '';
+
+export async function signUp(input: { email: string; password: string; name: string }): Promise<void> {
+  const res = await api<SignUpResponse>('POST', '/v1/auth/signup', { auth: false, body: { ...input, acceptTerms: true } });
+  rememberTicket(input.email, res.pending);
+}
 
 export const resendVerification = (email: string) => api('POST', '/v1/auth/resend-verification', { auth: false, body: { email } });
 
 export async function verifyEmail(email: string, code: string): Promise<AuthResponse> {
-  return api<AuthResponse>('POST', '/v1/auth/verify-email', { auth: false, body: { email, code, ...(await authContext()) } });
+  const auth = await api<AuthResponse>('POST', '/v1/auth/verify-email', { auth: false, body: { email, code, pending: ticketFor(email), ...(await authContext()) } });
+  forgetTicket(email);
+  return auth;
 }
 
 export async function signIn(email: string, password: string): Promise<AuthResponse> {
-  return api<AuthResponse>('POST', '/v1/auth/login', { auth: false, body: { email, password, ...(await authContext()) } });
+  try {
+    return await api<AuthResponse>('POST', '/v1/auth/login', { auth: false, body: { email, password, ...(await authContext()) } });
+  } catch (e) {
+    // The password was right but the address is not confirmed yet: this device may now confirm it.
+    if (e instanceof ApiError && e.code === 'email_not_verified') rememberTicket(email, e.pending);
+    throw e;
+  }
 }
 
 export const forgotPassword = (email: string) => api('POST', '/v1/auth/password/forgot', { auth: false, body: { email } });

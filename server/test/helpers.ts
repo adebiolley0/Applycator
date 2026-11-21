@@ -131,6 +131,7 @@ export async function signUp(server: TestServer, email: string, options: { passw
   const verified = await client.post<AuthResponse>('/v1/auth/verify-email', {
     email,
     code: codeFor(server, email),
+    pending: res.body.pending,
     device: options.device ?? device(1),
     transport: options.transport ?? 'body',
   });

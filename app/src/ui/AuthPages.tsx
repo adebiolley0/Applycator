@@ -6,7 +6,7 @@ import type { AuthResponse, ServerInfo } from '../../../shared/protocol';
 import { ApiError, NoServerError, OfflineError, needsServerUrl, saveServerUrl, savedServerUrl, serverUrl } from '../sync/api';
 import { setLocal } from '../db';
 import { finishGoogle, startGoogle, type GoogleOutcome } from '../sync/google';
-import { abandon, attach, forgotPassword, resendVerification, resetPassword, serverInfo, signIn, signUp, useSession, verifyEmail } from '../sync/session';
+import { abandon, attach, canConfirm, forgotPassword, resendVerification, resetPassword, serverInfo, signIn, signUp, useSession, verifyEmail } from '../sync/session';
 import { BrandMark, GoogleG, Wordmark } from './Brand';
 import { ICON_SMALL, Notice, Sheet, TextInput, toast } from './common';
 
@@ -416,6 +416,9 @@ export function VerifyEmailPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [resent, setResent] = useState(false);
+  const [failures, setFailures] = useState(0);
+  // An address can only be confirmed from the device that asked for the account (or signed in to it).
+  const mayConfirm = canConfirm(email);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -425,6 +428,7 @@ export function VerifyEmailPage() {
       await finish(await verifyEmail(email, code));
     } catch (err) {
       setError(explain(err));
+      setFailures((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -445,7 +449,19 @@ export function VerifyEmailPage() {
           .
         </Notice>
       )}
+      {!mayConfirm && (
+        <Notice tone="warn">
+          For your security the code only works on the device that asked for the account. <Link to="/signin">Sign in here</Link> with your email and password first, and you will be
+          brought back to enter it.
+        </Notice>
+      )}
       {error && <Notice tone="bad">{error}</Notice>}
+      {failures >= 2 && (
+        <p className="small muted">
+          Still not working? If an account was requested for this address more than once, only the most recent request can be confirmed.{' '}
+          <Link to="/signup">Create the account again</Link> to get a code that works here.
+        </p>
+      )}
       <form onSubmit={submit}>
         <label className="field">
           <span className="field-label">Code</span>

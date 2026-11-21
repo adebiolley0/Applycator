@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { DeviceInfo } from '../../../shared/protocol.ts';
+import type { DeviceInfo, SignUpResponse } from '../../../shared/protocol.ts';
 import type { Ctx } from '../context.ts';
+import { safeEqual } from '../crypto.ts';
 import { ApiError } from '../errors.ts';
 import { mails } from '../mail.ts';
 import {
@@ -19,14 +20,15 @@ import {
 import { fakeVerify, hashPassword, passwordProblem, verifyPassword } from './passwords.ts';
 import { createSession, refreshSession, revokeAllSessions, revokeSession, sessionForRefreshToken, type AuthMethod, type RequestMeta } from './sessions.ts';
 import {
+  beginLoginAttempt,
   clearLoginFailures,
   createUser,
+  decoySignupTicket,
   findUserByEmail,
   findUserById,
   issueCode,
-  loginLockRemaining,
-  recordLoginFailure,
   redeemCode,
+  signupTicket,
   type UserRow,
 } from './users.ts';
 
@@ -95,12 +97,15 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx): void {
     const passwordHash = await hash(body.password);
     const existing = findUserByEmail(ctx, body.email);
     const meta = metaOf(req);
+    // What this device must send back with the emailed code (see signupTicket).
+    let pending: string;
 
     if (!existing) {
       const user = createUser(ctx, { email: body.email, passwordHash, name: body.name ?? '', verified: false, acceptedTerms: true });
       ctx.audit({ event: 'signup', userId: user.id, ...meta });
       const issued = issueCode(ctx, user.id, 'verify_email');
       if (issued) ctx.mail(mails.verifyEmail(user.email, issued.code, issued.minutes));
+      pending = signupTicket(ctx, { id: user.id, password_hash: passwordHash });
     } else if (existing.email_verified_at === null) {
       // Nobody has proven they own this address yet, so the newest sign-up replaces the older one.
       ctx.db.run(
@@ -116,10 +121,12 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx): void {
       revokeAllSessions(ctx, existing.id, 'signup_repeated');
       const issued = issueCode(ctx, existing.id, 'verify_email');
       if (issued) ctx.mail(mails.verifyEmail(existing.email, issued.code, issued.minutes));
+      pending = signupTicket(ctx, { id: existing.id, password_hash: passwordHash });
     } else {
       ctx.mail(mails.alreadyRegistered(existing.email));
+      pending = decoySignupTicket(ctx);
     }
-    return reply.code(202).send({ status: 'verification_required' });
+    return reply.code(202).send({ status: 'verification_required', pending } satisfies SignUpResponse);
   });
 
   app.post('/v1/auth/resend-verification', limit(6, 60), async (req, reply) => {
@@ -133,9 +140,13 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx): void {
   });
 
   app.post('/v1/auth/verify-email', limit(20, 10), async (req, reply) => {
-    const body = parse(z.object({ email: Email, code: Code, device: Device, transport: Transport }), req.body);
+    const body = parse(z.object({ email: Email, code: Code, pending: z.string().max(128), device: Device, transport: Transport }), req.body);
     const user = findUserByEmail(ctx, body.email);
     if (!user || user.status !== 'active' || user.email_verified_at !== null) throw invalidCode();
+    // The code confirms only the sign-up that set the password this account has now. If someone
+    // else signed up for the same address in the meantime, this device's ticket no longer matches,
+    // and the code is not even tried (so it cannot be used up by guessing either).
+    if (!safeEqual(body.pending, signupTicket(ctx, user))) throw invalidCode();
     const result = redeemCode(ctx, user.id, 'verify_email', body.code);
     if (!result.ok) throw invalidCode();
 
@@ -153,9 +164,11 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx): void {
     const body = parse(z.object({ email: Email, password: Password, device: Device, transport: Transport }), req.body);
     const meta = metaOf(req);
 
-    const locked = loginLockRemaining(ctx, body.email);
-    if (locked > 0) {
-      throw new ApiError(429, 'account_locked', 'Too many failed attempts. Wait a little and try again, or reset your password.', { retryAfter: locked });
+    // The attempt is counted before the password is checked, so that guesses sent at the same
+    // moment cannot all slip through before the first one is counted (see beginLoginAttempt).
+    const attempt = beginLoginAttempt(ctx, body.email);
+    if (!attempt.allowed) {
+      throw new ApiError(429, 'account_locked', 'Too many failed attempts. Wait a little and try again, or reset your password.', { retryAfter: attempt.retryAfter });
     }
 
     const user = findUserByEmail(ctx, body.email);
@@ -163,16 +176,18 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (user?.password_hash) {
       const result = await verifyPassword(body.password, user.password_hash, config.password.argon, ctx.keys.pepper);
       ok = result.ok;
-      if (ok && result.needsRehash) ctx.db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hash(body.password), user.id);
+      if (ok && result.needsRehash) {
+        user.password_hash = await hash(body.password);
+        ctx.db.run('UPDATE users SET password_hash = ? WHERE id = ?', user.password_hash, user.id);
+      }
     } else {
       await fakeVerify(body.password, config.password.argon, ctx.keys.pepper);
     }
 
     if (!user || !ok) {
-      const lockSec = recordLoginFailure(ctx, body.email);
       if (user) {
         ctx.audit({ event: 'login_failed', userId: user.id, ...meta });
-        if (lockSec > 0) ctx.audit({ event: 'login_locked', userId: user.id, ...meta, detail: { seconds: lockSec } });
+        if (attempt.lockSec > 0) ctx.audit({ event: 'login_locked', userId: user.id, ...meta, detail: { seconds: attempt.lockSec } });
       }
       throw invalidCredentials();
     }
@@ -182,7 +197,8 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (user.email_verified_at === null) {
       const issued = issueCode(ctx, user.id, 'verify_email');
       if (issued) ctx.mail(mails.verifyEmail(user.email, issued.code, issued.minutes));
-      throw new ApiError(403, 'email_not_verified', 'Confirm your email address first. We sent you a code.');
+      // This device has just shown that it knows the password, so it may confirm the account.
+      throw new ApiError(403, 'email_not_verified', 'Confirm your email address first. We sent you a code.', { pending: signupTicket(ctx, user) });
     }
 
     const tokens = await startSession(ctx, user, { device: body.device, transport: body.transport, authMethod: 'password', meta });

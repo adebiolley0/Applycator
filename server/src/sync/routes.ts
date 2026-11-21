@@ -8,7 +8,13 @@ import { pullChanges, pushChanges } from './store.ts';
 const Collection = z.enum(SYNC_COLLECTIONS);
 const RecordId = z.string().regex(RECORD_ID_PATTERN);
 const Base = z.number().int().min(0);
-const FieldName = z.string().min(1).max(64);
+// Names that mean something to JavaScript objects themselves are not accepted as field names.
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype']);
+const FieldName = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine((name) => !RESERVED.has(name), 'Reserved name');
 
 const PushBody = z.object({
   deviceId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
@@ -22,7 +28,7 @@ const PushBody = z.object({
           base: Base,
           fields: z.array(FieldName).max(200).nullable(),
           // The server stores records without interpreting them; only the owner's own apps read them back.
-          data: z.record(z.string(), z.unknown()),
+          data: z.record(z.string(), z.unknown()).refine((data) => !Object.keys(data).some((name) => RESERVED.has(name)), 'Reserved field name'),
         }),
         z.object({ op: z.literal('delete'), collection: Collection, id: RecordId, base: Base }),
       ]),

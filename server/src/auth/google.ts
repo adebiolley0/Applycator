@@ -34,6 +34,13 @@ export interface GoogleProfile {
   subject: string;
   email: string;
   emailVerified: boolean;
+  /**
+   * Whether Google itself answers for this address: a Gmail address, or a Google Workspace
+   * account (the `hd` claim). A Google account can also be created with any other address;
+   * Google checked that address once, but does not run the mailbox, so it cannot say who owns
+   * it today. Such a profile may only be connected by someone already signed in.
+   */
+  authoritative: boolean;
   name: string;
 }
 
@@ -46,6 +53,7 @@ export type GoogleFlowError =
   | 'state_mismatch'
   | 'google_failed'
   | 'email_unverified'
+  | 'email_not_vouched'
   | 'registration_closed'
   | 'account_disabled'
   | 'google_in_use'
@@ -144,10 +152,12 @@ export class GoogleClient {
     }
     if (typeof payload.nonce !== 'string' || !safeEqual(payload.nonce, nonce)) throw new FlowError('google_failed', 'ID token is for a different sign-in attempt');
     if (typeof payload.sub !== 'string' || typeof payload.email !== 'string') throw new FlowError('google_failed', 'ID token has no subject or email');
+    const email = normalizeEmail(payload.email);
     return {
       subject: payload.sub,
-      email: normalizeEmail(payload.email),
+      email,
       emailVerified: payload.email_verified === true || payload.email_verified === 'true',
+      authoritative: /@(gmail|googlemail)\.com$/.test(email) || (typeof payload.hd === 'string' && payload.hd.length > 0),
       name: typeof payload.name === 'string' ? payload.name : '',
     };
   }
@@ -303,6 +313,11 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
       db.run("UPDATE identities SET last_login_at = ?, email = ? WHERE provider = 'google' AND subject = ?", now, profile.email, profile.subject);
       return { user, isNewUser: false };
     }
+
+    // From here on the account is chosen (or created) by the ADDRESS in the profile, so the
+    // address must be one Google answers for. Otherwise whoever once registered a Google account
+    // with somebody's address could walk into, or lie in wait for, that person's account here.
+    if (!profile.authoritative) throw new FlowError('email_not_vouched');
 
     const existing = findUserByEmail(ctx, profile.email);
     if (existing) {

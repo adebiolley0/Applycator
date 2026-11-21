@@ -29,6 +29,8 @@ const REASONS: Record<string, string> = {
   state_mismatch: 'That sign-in attempt expired. Please try again.',
   google_failed: 'Google sign-in did not work. Please try again in a moment.',
   email_unverified: 'Google has not confirmed the email address of that account, so it cannot be used to sign in.',
+  email_not_vouched:
+    'That Google account uses an address that is not a Gmail or Google Workspace address, so Google cannot vouch for who owns it. Create your account with email and password instead; you can then connect Google under Settings → Account.',
   registration_closed: 'New accounts cannot be created on this server right now.',
   account_disabled: 'This account is disabled.',
   google_in_use: 'That Google account already signs in to a different Applycator account.',

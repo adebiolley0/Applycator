@@ -59,7 +59,8 @@ app ──▶ server /v1/auth/exchange  { ticket + the secret the app made up be
 ```
 
 - The server asks Google only for who the person is (`openid email profile`). It never gets access to their mail, calendar or files.
-- An account is found by its Google identifier; if none exists but an account with the same confirmed address does, Google sign-in is added to it and the owner is told by email; otherwise a new account is created.
+- An account is found by its Google identifier. If none is linked yet, the address decides, **but only for addresses Google itself answers for** (Gmail, or a Google Workspace account): an existing account with that confirmed address gets Google sign-in added and its owner is told by email; otherwise a new account is created.
+- A Google account registered with some other address (say an Outlook or company mailbox that is not on Workspace) is not accepted on the sign-in screen, because Google cannot say who owns that mailbox today. Its owner creates the account with email and password, then connects Google under **Settings → Account**; from then on "Continue with Google" works for them too.
 - The return address is fixed by the server's configuration: the web app's own address, or `applycator://auth/callback` for the phone apps (registered in `Info.plist` and `AndroidManifest.xml`).
 - The threat cases are listed in [SECURITY.md](SECURITY.md) and exercised in `server/test/google.test.ts`.
 

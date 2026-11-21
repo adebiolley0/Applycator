@@ -44,7 +44,7 @@ Everything for it is built and tested against a stand-in for Google. To switch i
 ## Tests
 
 ```bash
-cd server && npm test          # 87 tests: accounts, sessions, sync, files, Google sign-in, hardening
+cd server && npm test          # 96 tests: accounts, sessions, sync, files, Google sign-in, hardening
 cd app && npm test             # unit tests + two simulated devices syncing through the real backend
 cd app && npm run build && npm run e2e   # real browsers (needs Playwright): local use; accounts and sync on two devices;
                                          # and an accessibility audit of every screen (npm run a11y on its own)

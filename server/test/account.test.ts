@@ -38,6 +38,19 @@ describe('account management', () => {
     assert.equal((await new Client(s).post('/v1/auth/login', { email: 'pw@example.com', password: 'a-new-long-password-1', device: device(), transport: 'body' })).status, 200);
   });
 
+  test('a stolen session cannot guess the password with many requests at once', async () => {
+    const c = await signUp(s, 'reauth-burst@example.com');
+    // Thirty attempts to change the password at the same moment, the last one with the right current password.
+    const results = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => c.post('/v1/account/password', { currentPassword: i === 29 ? PASSWORD : `guess-number-${i}-wrong`, newPassword: 'taken-over-password-77' })),
+    );
+    assert.equal(results.filter((r) => r.status === 403 && r.body.error.code === 'invalid_credentials').length, 5);
+    assert.equal(results.filter((r) => r.status === 429).length, 25);
+    assert.equal(results.filter((r) => r.status === 204).length, 0, 'the password was not changed');
+    s.advance(61_000);
+    assert.equal((await new Client(s).post('/v1/auth/login', { email: 'reauth-burst@example.com', password: PASSWORD, device: device(), transport: 'body' })).status, 200);
+  });
+
   test('guessing the current password locks the address like failed sign-ins do', async () => {
     const c = await signUp(s, 'guess-pw@example.com');
     for (let i = 0; i < 5; i++) await c.post('/v1/account/password', { currentPassword: `wrong-guess-${i}`, newPassword: 'a-new-long-password-1' });

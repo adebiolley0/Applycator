@@ -8,6 +8,8 @@ export interface Person {
   email: string;
   email_verified: boolean | string;
   name: string;
+  /** Set by Google for Google Workspace accounts: the organisation's domain. */
+  hd?: string;
 }
 
 export interface FakeGoogle {
