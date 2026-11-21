@@ -54,7 +54,9 @@ export class SmtpMailer implements Mailer {
 }
 
 export function createMailer(config: Config, print: (line: string) => void): Mailer {
-  return config.mail.smtpUrl ? new SmtpMailer(config.mail.smtpUrl, config.mail.from) : new DevMailer(print);
+  if (config.mail.smtpUrl) return new SmtpMailer(config.mail.smtpUrl, config.mail.from);
+  // Without SMTP, messages are only kept in memory. In production they are never printed: they contain sign-in codes.
+  return new DevMailer(config.env === 'production' ? () => {} : print);
 }
 
 const footer = '\n\nIf this was not you, you can ignore this message. Nobody can get into your account without the code.\n\nApplycator';

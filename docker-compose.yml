@@ -1,0 +1,25 @@
+# Runs the Applycator server (with the web app) in a container, for a deployment.
+# For local testing, `npm start` in server/ is simpler and needs no settings.
+#   cp server/.env.example server/.env    (then fill in the required values)
+#   docker compose up --build
+services:
+  applycator:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    env_file: server/.env
+    ports:
+      - '8787:8787'
+    volumes:
+      - applycator-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  applycator-data:

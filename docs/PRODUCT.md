@@ -21,7 +21,7 @@ Every AI feature in Phase 2–3 **automates a manual feature that already exists
 1. **Everything you've done is stored once.** Facts live in the vault; documents reuse them.
 2. **You stay in control of text.** Documents are edited in a normal editor. AI suggestions (Phase 2) appear as inline suggestions (like "suggesting mode" in a word processor) that you accept, reject, or rewrite. You can always edit freely.
 3. **No made-up claims** (Phase 2). AI-written content links to vault entries; if there's no source, the AI asks instead of inventing.
-4. **Local and private.** All data on the device (see ARCHITECTURE.md).
+4. **Yours, on every device.** The app works from the device's own copy, also offline. An account keeps your phone, tablet and computer in step through Applycator's own backend; without one, everything stays on the one device (see ARCHITECTURE.md).
 5. **Fast capture on the phone.** Share sheet, quick notes, few taps.
 
 ---
@@ -163,18 +163,20 @@ Rule-based, configurable reminders (local notifications):
 
 **Needs attention** strip at the top of the Applications screen: overdue / today / upcoming items (deadlines, follow-ups, interviews, tasks), each linking to its application. Collapsible.
 
-### 2.8 Navigation (phone)
+### 2.8 Navigation
 
-Two bottom tabs only:
+Three places, the same on every device. On phones they sit in a floating dock at the bottom together with the screen's main action; on wide screens in a sidebar, which also shows Search, Insights and the account with its sync state.
 
-| Tab | Contains |
+| Place | Contains |
 |---|---|
-| **Applications** (home) | "Needs attention" strip · list / board toggle with filters · companies (filter or grouped view) · **+** new application |
+| **Applications** (home) | Pipeline counts · "Needs attention" · list / board / companies with filters · **New application** |
 | **Vault** | Entries (by type) · Documents · Answer bank · Inbox (quick captures) |
+| **Settings** | Account and sync · About you · Reminders · Email templates · AI · This device |
 
 - **Interviews live inside each application** (Interviews tab); there is no separate Interviews screen. The cross-application interview question log is reachable from search.
-- Global search and Settings: icons in the top bar.
-- Share sheet → "New application" or "Add to vault".
+- Search and Insights: icons in the top bar on phones, sidebar entries on wide screens.
+- The look is Applycator's own on all three platforms ([DESIGN.md](DESIGN.md)).
+- Later: share sheet → "New application" or "Add to vault".
 
 ### 2.9 Overview & insights
 
@@ -183,12 +185,32 @@ Two bottom tabs only:
 - Simple stats: applications per week, funnel by stage, response rate, time to first response, outcome by CV version / by source
 - Global search across vault, applications, notes, interview questions (full-text)
 
+### 2.10 Account and sync
+
+An account is optional. It exists for one reason: **the same data on all your devices**, and a copy that survives a lost phone.
+
+| | |
+|---|---|
+| **Getting in** | Email + password (the address is confirmed with a code), or "Continue with Google". Forgot password → a code by email |
+| **First device** | What is already on the device is added to the new account. Nothing is lost by signing up late |
+| **Next device** | Sign in; everything arrives, including uploaded documents. From then on a change made on one device shows on the others within a second or two |
+| **Offline** | Keep working. Changes wait on the device and are sent when the connection returns. A small indicator says *In sync*, *Syncing…* or *Offline*, and how many changes are waiting |
+| **Edited in two places** | Different fields of the same thing: both edits are kept. The same text (a letter, an answer): the later one stays, and the other is saved beside it as a version named "From your other device" |
+| **Devices** | A list of where you are signed in, with last use; sign any of them out from any other. Changing the password signs out the rest |
+| **Security activity** | Sign-ins, password and email changes, devices signed out: visible to you, and notified by email when it matters (new device, password changed) |
+| **Your data** | Download everything as one archive at any time. Delete the account and all its data at once |
+| **Signing out** | Removes the account's data from that device (it stays in the account) |
+| **Never synced** | AI provider keys stay on the device where you typed them |
+
+What is stored and for how long: [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md). How it is protected: [SECURITY.md](SECURITY.md).
+
 ---
 
 ## 3. Key flows (Phase 1)
 
 ### Flow A: Onboarding
 
+0. Welcome: create an account, sign in, or "Use it on this device only" (an account can be added later from **Settings**)
 1. Upload CV PDF → CV import helper → create first entries
 2. Fill logistics (work authorisation, notice period, links)
 3. Optional: add past cover letters / documents, seed the answer bank
@@ -237,34 +259,40 @@ Two bottom tabs only:
 | Interview prep checklist | Prep brief: likely questions, stories to use | Remind + prepare before each round |
 | Debrief notes | Summarise, extract questions to the question log | Spot patterns across interviews |
 
-AI provider: Mistral (see ARCHITECTURE.md §5).
+AI providers: Anthropic or Mistral, with your own key (see ARCHITECTURE.md §9). Built so far: classify a posting, extract vault entries from a document, suggest evidence.
 
 ---
 
 ## 5. Scope
 
-**Phase 1 (v1): Android, local-only, no AI**: everything in §2–3.
+**Built:** everything in §2–3 on **iOS, Android and the web** from one codebase, with accounts and sync (§2.10) and the first AI features (§4). The backend runs locally for testing; it is not deployed yet.
 
-**Later:** AI (Phase 2–3), email routing, desktop app (same codebase), sync, multi-language, direct `.docx`/`.tex` CV output, job discovery from saved companies' boards.
+**Not built yet:** share-sheet target, calendar view, app lock, inline AI suggestions in the editor.
+
+**Later:** public deployment, email routing, password-less sign-in, multi-language, direct `.docx`/`.tex` CV output, job discovery from saved companies' boards.
 
 ## 6. Scale assumptions
 
 - About 30 active applications, growing to a few hundred over time
 - Vault: a few hundred entries, tens of documents
-- Single user, single device in v1
+- One person per account, a handful of devices each; accounts never share data with each other
 
 ## 7. Decisions & open questions
 
-- [x] v1 is local-only: no backend, data on device
+- [x] ~~v1 is local-only: no backend, data on device~~ → superseded: local-first with an optional account and sync through our own backend (§2.10)
+- [x] An account is optional; the app stays fully usable on one device without it
+- [x] Sign-in: email + password, or Google. No other providers for now
+- [x] Not end-to-end encrypted for now (it would rule out password reset and Google sign-in as built); data is encrypted on the server's disk
+- [x] The app has its own look on every platform, not Material and not iOS-native (DESIGN.md)
 - [x] No custom domain: email uses a dedicated forwarding mailbox (EMAIL.md)
-- [x] AI provider: Mistral, in Phase 2
-- [x] Phase 1 ships without AI
+- [x] AI providers: Anthropic or Mistral, the person's own key, kept on the device
+- [x] Phase 1 shipped without AI
 - [x] Editing: normal editor with free manual edits; AI suggestions later appear inline (no swipe review)
-- [x] v1 device: Android only (desktop later, same codebase, data moved via export)
+- [x] ~~v1 device: Android only~~ → superseded: iOS, Android and web; desktop uses the web app
 - [x] Status list accepted; Accepted closes the application
 - [x] Writing workspace is a core Phase 1 feature (§2.4)
 - [x] Cover letter export: simple clean layout (no custom template)
 - [x] Sharing drafts with others for feedback: not in v1
-- [x] Navigation: two tabs (Applications, Vault); interviews inside applications
-- [x] No backup/export in Phase 1 (accepted risk: data lost if phone lost or app uninstalled)
+- [x] Navigation: three places (Applications, Vault, Settings); interviews inside applications
+- [x] ~~No backup/export~~ → superseded: with an account, the data is in the account and can be downloaded as an archive. Without an account the old risk remains (data lost if the device is lost)
 - [ ] Interview types: refine later

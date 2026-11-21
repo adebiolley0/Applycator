@@ -3,7 +3,17 @@ import { createContext } from './context.ts';
 import { buildApp } from './app.ts';
 import { scheduleMaintenance } from './jobs.ts';
 
-const config = loadConfig();
+function configOrExit() {
+  try {
+    return loadConfig();
+  } catch (e) {
+    // A settings problem is for the operator to fix: say what it is, without a stack trace.
+    console.error(`\nThe Applycator server cannot start: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.exit(1);
+  }
+}
+
+const config = configOrExit();
 const ctx = createContext(config);
 const app = await buildApp(ctx);
 const stopJobs = scheduleMaintenance(ctx);
@@ -19,6 +29,10 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 await app.listen({ host: config.host, port: config.port });
+
+if (config.env === 'production' && !config.mail.smtpUrl) {
+  app.log.warn('SMTP_URL is not set: sign-in codes and security notices cannot be sent. Only Google sign-in will work for new accounts.');
+}
 
 if (config.env !== 'production') {
   const lines = [

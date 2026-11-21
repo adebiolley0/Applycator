@@ -32,6 +32,7 @@ jobs:
       - name: Build for the iOS Simulator
         working-directory: app/ios/App
         run: |
+          set -o pipefail   # a failed build must fail the step, not be hidden by "tail"
           xcodebuild -version
           xcodebuild build \
             -project App.xcodeproj \
