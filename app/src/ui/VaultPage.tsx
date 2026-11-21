@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
@@ -6,7 +6,8 @@ import type { Answer, DocKind, EntryType, InboxItem, VaultDocument, VaultEntry }
 import { DOC_KINDS, ENTRY_TYPES, ENTRY_TYPE_ORDER, fmtDate, nowIso, uid } from '../core/domain';
 import { extractText } from '../core/pdf';
 import { copyText } from '../core/export';
-import { AutoTextarea, Chips, Empty, Field, Select, Sheet, TextArea, TextInput, TopBar, toast, useDraft } from './common';
+import { Archive, ChevronRight, FileText, FileUp, Inbox, LoaderCircle, MessageSquareQuote, Search } from 'lucide-react';
+import { AutoTextarea, Empty, Field, ICON, ICON_SMALL, SearchInput, Select, Sheet, Tabs, TextArea, TextInput, TopBar, confirmDialog, toast, useDraft, type PrimaryAction } from './common';
 
 type Tab = 'entries' | 'documents' | 'answers' | 'inbox';
 
@@ -29,19 +30,23 @@ export function VaultPage() {
   const documents = useLiveQuery(() => db.documents.toArray(), [], [] as VaultDocument[]);
   const answers = useLiveQuery(() => db.answers.toArray(), [], [] as Answer[]);
   const inbox = useLiveQuery(() => db.inbox.toArray(), [], [] as InboxItem[]);
+  // What "+" does depends on the section being shown.
+  const [action, setAction] = useState<PrimaryAction>();
 
   return (
     <>
       <TopBar
         title="Vault"
+        home
+        primary={action}
         actions={
-          <Link className="icon-btn" to="/search" aria-label="Search">
-            ⌕
+          <Link className="icon-btn only-narrow" to="/search" aria-label="Search">
+            <Search {...ICON} />
           </Link>
         }
       />
-      <main className="page">
-        <Chips
+      <main className="page has-dock">
+        <Tabs
           ariaLabel="Vault sections"
           value={tab}
           onChange={(t) => setParams({ tab: t }, { replace: true })}
@@ -52,13 +57,26 @@ export function VaultPage() {
             { id: 'inbox', label: 'Inbox', count: inbox.length },
           ]}
         />
-        {tab === 'entries' && <EntriesTab entries={entries} />}
-        {tab === 'documents' && <DocumentsTab documents={documents} />}
-        {tab === 'answers' && <AnswersTab answers={answers} />}
-        {tab === 'inbox' && <InboxTab inbox={inbox} />}
+        <div style={{ height: 16 }} />
+        {tab === 'entries' && <EntriesTab entries={entries} setAction={setAction} />}
+        {tab === 'documents' && <DocumentsTab documents={documents} setAction={setAction} />}
+        {tab === 'answers' && <AnswersTab answers={answers} setAction={setAction} />}
+        {tab === 'inbox' && <InboxTab inbox={inbox} setAction={setAction} />}
       </main>
     </>
   );
+}
+
+type SetAction = (action: PrimaryAction | undefined) => void;
+
+/** Registers a section's main action while that section is shown. */
+function useSectionAction(setAction: SetAction, label: string | undefined, run: () => void) {
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    setAction(label ? { label, short: 'Add', onClick: () => latest.current() } : undefined);
+    return () => setAction(undefined);
+  }, [label, setAction]);
 }
 
 function entrySummary(e: VaultEntry): string {
@@ -67,10 +85,11 @@ function entrySummary(e: VaultEntry): string {
   return [f.company || f.school || f.issuer || f.venue || f.context || f.category, f.level || f.metric || f.value, dates].filter(Boolean).join(' · ');
 }
 
-function EntriesTab({ entries }: { entries: VaultEntry[] }) {
+function EntriesTab({ entries, setAction }: { entries: VaultEntry[]; setAction: SetAction }) {
   const [editing, setEditing] = useState<VaultEntry>();
   const [choosing, setChoosing] = useState(false);
   const [q, setQ] = useState('');
+  useSectionAction(setAction, 'Add entry', () => setChoosing(true));
   const needle = q.trim().toLowerCase();
   const shown = entries.filter(
     (e) => !needle || `${e.title} ${e.body} ${e.tags.join(' ')} ${Object.values(e.fields).join(' ')}`.toLowerCase().includes(needle),
@@ -79,12 +98,19 @@ function EntriesTab({ entries }: { entries: VaultEntry[] }) {
   return (
     <div>
       {entries.length === 0 ? (
-        <Empty title="Your vault is empty">
-          Add your experience, accomplishments, skills and diplomas once, then reuse them in every application. Tip: upload your CV under
-          Documents and create entries by selecting its text.
+        <Empty
+          icon={Archive}
+          title="Your vault is empty"
+          action={
+            <button className="btn btn-primary" onClick={() => setChoosing(true)}>
+              Add your first entry
+            </button>
+          }
+        >
+          Add your experience, accomplishments, skills and diplomas once, then reuse them in every application. Tip: upload your CV under Documents and create entries by selecting its text.
         </Empty>
       ) : (
-        <input type="search" placeholder="Search entries" aria-label="Search entries" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput value={q} onChange={setQ} placeholder="Search entries" ariaLabel="Search entries" icon={<Search {...ICON_SMALL} aria-hidden />} />
       )}
       {ENTRY_TYPE_ORDER.map((type) => {
         const group = shown
@@ -96,21 +122,31 @@ function EntriesTab({ entries }: { entries: VaultEntry[] }) {
             <h3>
               {ENTRY_TYPES[type].plural} · {group.length}
             </h3>
-            <div className="list">
+            <div className="group">
               {group.map((e) => (
-                <button key={e.id} className="card" onClick={() => setEditing(e)}>
-                  <div className="card-title">{e.title || 'Untitled'}</div>
-                  {entrySummary(e) && <div className="card-meta">{entrySummary(e)}</div>}
-                  {e.tags.length > 0 && <div className="card-meta">{e.tags.map((t) => `#${t}`).join(' ')}</div>}
+                <button key={e.id} className="group-row" onClick={() => setEditing(e)}>
+                  <span className="grow">
+                    <span className="card-title" style={{ display: 'block' }}>
+                      {e.title || 'Untitled'}
+                    </span>
+                    {entrySummary(e) && (
+                      <span className="card-meta" style={{ display: 'block' }}>
+                        {entrySummary(e)}
+                      </span>
+                    )}
+                    {e.tags.length > 0 && (
+                      <span className="card-meta" style={{ display: 'block' }}>
+                        {e.tags.map((t) => `#${t}`).join(' ')}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight {...ICON} className="chev" aria-hidden />
                 </button>
               ))}
             </div>
           </section>
         );
       })}
-      <button className="fab" onClick={() => setChoosing(true)}>
-        ＋ Add entry
-      </button>
       {choosing && (
         <TypePicker
           onClose={() => setChoosing(false)}
@@ -128,10 +164,11 @@ function EntriesTab({ entries }: { entries: VaultEntry[] }) {
 export function TypePicker(props: { onPick: (type: EntryType) => void; onClose: () => void }) {
   return (
     <Sheet title="What do you want to add?" onClose={props.onClose}>
-      <div className="list">
+      <div className="group">
         {ENTRY_TYPE_ORDER.map((type) => (
-          <button key={type} className="card" onClick={() => props.onPick(type)}>
-            <span className="card-title">{ENTRY_TYPES[type].label}</span>
+          <button key={type} className="group-row" onClick={() => props.onPick(type)}>
+            <span className="card-title grow">{ENTRY_TYPES[type].label}</span>
+            <ChevronRight {...ICON} className="chev" aria-hidden />
           </button>
         ))}
       </div>
@@ -187,7 +224,7 @@ export function EntrySheet(props: { initial: VaultEntry; onClose: () => void; on
           <button
             className="btn btn-danger"
             onClick={async () => {
-              if (!confirm('Delete this entry from your vault?')) return;
+              if (!(await confirmDialog({ title: 'Delete this entry?', message: 'It is removed from your vault and from the requirements it was linked to.', confirmLabel: 'Delete', danger: true }))) return;
               await db.entries.delete(e.id);
               props.onClose();
             }}
@@ -200,10 +237,11 @@ export function EntrySheet(props: { initial: VaultEntry; onClose: () => void; on
   );
 }
 
-function DocumentsTab({ documents }: { documents: VaultDocument[] }) {
+function DocumentsTab({ documents, setAction }: { documents: VaultDocument[]; setAction: SetAction }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const sorted = [...documents].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  useSectionAction(setAction, 'Add document', () => input.current?.click());
 
   async function upload(files: FileList | null) {
     setBusy(true);
@@ -226,33 +264,40 @@ function DocumentsTab({ documents }: { documents: VaultDocument[] }) {
 
   return (
     <div>
-      <button className="btn btn-primary btn-block" onClick={() => input.current?.click()} disabled={busy}>
-        {busy ? 'Reading…' : '＋ Add documents (PDF or text)'}
+      <button className="btn btn-block" onClick={() => input.current?.click()} disabled={busy}>
+        {busy ? <LoaderCircle {...ICON_SMALL} className="spin" aria-hidden /> : <FileUp {...ICON_SMALL} aria-hidden />}
+        {busy ? 'Reading…' : 'Add documents (PDF or text)'}
       </button>
       <input ref={input} type="file" multiple hidden accept=".pdf,.txt,.md,.tex,.doc,.docx,application/pdf,text/*" onChange={(e) => upload(e.target.files)} />
       {documents.length === 0 && (
-        <Empty title="No documents yet">
+        <Empty icon={FileText} title="No documents yet">
           Upload your CV as a PDF, past cover letters, diplomas and certificates. Originals are kept exactly as uploaded.
         </Empty>
       )}
-      <div className="list" style={{ marginTop: 12 }}>
-        {sorted.map((d) => (
-          <Link key={d.id} className="card" to={`/vault/doc/${d.id}`}>
-            <div className="spread">
-              <span className="card-title">{d.name}</span>
+      {sorted.length > 0 && (
+        <div className="group" style={{ marginTop: 14 }}>
+          {sorted.map((d) => (
+            <Link key={d.id} className="group-row" to={`/vault/doc/${d.id}`}>
+              <FileText {...ICON} aria-hidden />
+              <span className="grow">
+                <span className="card-title" style={{ display: 'block' }}>
+                  {d.name}
+                </span>
+                <span className="card-meta" style={{ display: 'block' }}>
+                  Added {fmtDate(d.createdAt)} · {d.text ? `${d.text.length.toLocaleString()} characters of text` : 'no readable text'}
+                </span>
+              </span>
               <span className="badge">{DOC_KINDS.find((k) => k.id === d.kind)?.label}</span>
-            </div>
-            <div className="card-meta">
-              Added {fmtDate(d.createdAt)} · {d.text ? `${d.text.length.toLocaleString()} characters of text` : 'no readable text'}
-            </div>
-          </Link>
-        ))}
-      </div>
+              <ChevronRight {...ICON} className="chev" aria-hidden />
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-function AnswersTab({ answers }: { answers: Answer[] }) {
+function AnswersTab({ answers, setAction }: { answers: Answer[]; setAction: SetAction }) {
   const [editing, setEditing] = useState<Answer>();
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
@@ -260,16 +305,26 @@ function AnswersTab({ answers }: { answers: Answer[] }) {
     .filter((a) => !needle || `${a.question} ${a.content} ${a.tags.join(' ')}`.toLowerCase().includes(needle))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const blank = (): Answer => ({ id: uid(), question: '', content: '', tags: [], createdAt: nowIso(), updatedAt: nowIso() });
+  useSectionAction(setAction, 'Add answer', () => setEditing(blank()));
 
   return (
     <div>
       {answers.length === 0 ? (
-        <Empty title="No saved answers yet">
-          Keep reusable answers to common questions here (“Why this company?”, “Describe a conflict…”). Use {'{{company}}'} and {'{{role}}'} as
-          placeholders; they are filled in when you insert an answer.
+        <Empty
+          icon={MessageSquareQuote}
+          title="No saved answers yet"
+          action={
+            <button className="btn btn-primary" onClick={() => setEditing(blank())}>
+              Add an answer
+            </button>
+          }
+        >
+          Keep reusable answers to common questions here (“Why this company?”, “Describe a conflict…”). Use {'{{company}}'} and {'{{role}}'} as placeholders; they are filled in when you insert an answer.
         </Empty>
       ) : (
-        <input type="search" placeholder="Search answers" aria-label="Search answers" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 8 }} />
+        <div style={{ marginBottom: 12 }}>
+          <SearchInput value={q} onChange={setQ} placeholder="Search answers" ariaLabel="Search answers" icon={<Search {...ICON_SMALL} aria-hidden />} />
+        </div>
       )}
       <div className="list">
         {shown.map((a) => (
@@ -282,9 +337,6 @@ function AnswersTab({ answers }: { answers: Answer[] }) {
           </button>
         ))}
       </div>
-      <button className="fab" onClick={() => setEditing(blank())}>
-        ＋ Add answer
-      </button>
       {editing && <AnswerSheet key={editing.id} initial={editing} isNew={!answers.some((a) => a.id === editing.id)} onClose={() => setEditing(undefined)} />}
     </div>
   );
@@ -320,7 +372,7 @@ function AnswerSheet(props: { initial: Answer; isNew: boolean; onClose: () => vo
           <button
             className="btn btn-danger"
             onClick={async () => {
-              if (!confirm('Delete this answer?')) return;
+              if (!(await confirmDialog({ title: 'Delete this answer?', confirmLabel: 'Delete', danger: true }))) return;
               await db.answers.delete(a.id);
               props.onClose();
             }}
@@ -333,11 +385,12 @@ function AnswerSheet(props: { initial: Answer; isNew: boolean; onClose: () => vo
   );
 }
 
-function InboxTab({ inbox }: { inbox: InboxItem[] }) {
+function InboxTab({ inbox, setAction }: { inbox: InboxItem[]; setAction: SetAction }) {
   const [text, setText] = useState('');
   const [converting, setConverting] = useState<InboxItem>();
   const [entry, setEntry] = useState<{ entry: VaultEntry; from: InboxItem }>();
   const sorted = [...inbox].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  useSectionAction(setAction, undefined, () => {});
 
   async function add() {
     if (!text.trim()) return;
@@ -353,17 +406,22 @@ function InboxTab({ inbox }: { inbox: InboxItem[] }) {
       <button className="btn btn-primary btn-block" onClick={add} disabled={!text.trim()}>
         Add to inbox
       </button>
-      {inbox.length === 0 && <Empty title="Inbox is empty" />}
-      <div className="list" style={{ marginTop: 12 }}>
+      {inbox.length === 0 && <Empty icon={Inbox} title="Inbox is empty" />}
+      <div className="list" style={{ marginTop: 14 }}>
         {sorted.map((item) => (
           <div key={item.id} className="card">
             <div className="pre">{item.text}</div>
             <div className="card-meta">{fmtDate(item.createdAt, true)}</div>
-            <div className="row-wrap" style={{ marginTop: 8 }}>
+            <div className="row-wrap" style={{ marginTop: 10 }}>
               <button className="btn btn-small btn-primary" onClick={() => setConverting(item)}>
                 Make an entry
               </button>
-              <button className="btn btn-small btn-danger" onClick={() => confirm('Delete this note?') && db.inbox.delete(item.id)}>
+              <button
+                className="btn btn-small btn-quiet"
+                onClick={async () => {
+                  if (await confirmDialog({ title: 'Delete this note?', confirmLabel: 'Delete', danger: true })) await db.inbox.delete(item.id);
+                }}
+              >
                 Delete
               </button>
             </div>

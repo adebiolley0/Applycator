@@ -95,6 +95,8 @@ export interface ServerInfo {
   password: { minLength: number };
   legal: { termsVersion: string };
   limits: { blobBytes: number };
+  /** Only on a test server: emails are not sent and can be read at /dev/outbox instead. */
+  devMailbox: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------

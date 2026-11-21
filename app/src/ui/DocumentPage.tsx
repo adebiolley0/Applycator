@@ -5,7 +5,8 @@ import { db } from '../db';
 import type { DocKind, EntryType, VaultEntry } from '../core/types';
 import { DOC_KINDS, ENTRY_TYPES, fmtDate } from '../core/domain';
 import { saveOrShare } from '../core/export';
-import { Empty, SavedInput, Select, TopBar, useSettings } from './common';
+import { Download, FileX, Sparkles, Trash2 } from 'lucide-react';
+import { Empty, ICON_SMALL, Notice, SavedInput, Select, TopBar, confirmDialog, toast, useSettings } from './common';
 import { isAiReady } from '../ai/defaults';
 import { aiErrorMessage } from '../ai/types';
 import { extractEntriesWithAi } from '../actions';
@@ -40,7 +41,7 @@ export function DocumentPage() {
     return () => document.removeEventListener('selectionchange', onChange);
   }, []);
 
-  if (!doc) return <TopBar title="Document" back="/vault?tab=documents" />;
+  if (!doc) return <TopBar title="Document" back="/vault?tab=documents" width="narrow" />;
 
   function start(type: EntryType, text: string) {
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -53,22 +54,27 @@ export function DocumentPage() {
 
   return (
     <>
-      <TopBar title={doc.name} sub={`Added ${fmtDate(doc.createdAt)}`} back="/vault?tab=documents" />
-      <main className="page no-tabs" style={{ paddingBottom: 120 }}>
+      <TopBar title={doc.name} sub={`Added ${fmtDate(doc.createdAt)}`} back="/vault?tab=documents" width="narrow" />
+      <main className="page narrow" style={{ paddingBottom: 130 }}>
         <SavedInput label="Name" value={doc.name} onSave={(name) => db.documents.update(id, { name })} />
         <Select label="Kind" value={doc.kind} onChange={(kind: DocKind) => db.documents.update(id, { kind })} options={DOC_KINDS} />
-        <div className="row-wrap" style={{ marginBottom: 12 }}>
-          <button className="btn btn-small" onClick={() => saveOrShare(doc.name, doc.blob)}>
-            Open original file
+        <div className="row-wrap" style={{ marginBottom: 14 }}>
+          <button
+            className="btn btn-small"
+            onClick={() => (doc.blob ? void saveOrShare(doc.name, doc.blob) : toast('This file is still downloading from your other device.'))}
+          >
+            <Download {...ICON_SMALL} aria-hidden />
+            {doc.blob ? 'Open original file' : 'Downloading the file…'}
           </button>
           <button
             className="btn btn-small btn-danger"
             onClick={async () => {
-              if (!confirm(`Delete “${doc.name}” from your vault? Entries created from it are kept.`)) return;
+              if (!(await confirmDialog({ title: `Delete “${doc.name}”?`, message: 'The document is removed from your vault. Entries created from it are kept.', confirmLabel: 'Delete', danger: true }))) return;
               await db.documents.delete(id);
               navigate('/vault?tab=documents', { replace: true });
             }}
           >
+            <Trash2 {...ICON_SMALL} aria-hidden />
             Delete
           </button>
         </div>
@@ -92,12 +98,13 @@ export function DocumentPage() {
                 }
               }}
             >
-              {aiBusy ? 'Reading the document…' : '✦ Extract entries with AI'}
+              <Sparkles {...ICON_SMALL} aria-hidden />
+              {aiBusy ? 'Reading the document…' : 'Extract entries with AI'}
             </button>
             <span className="muted small">Sends this document’s text to your AI provider. You review everything before it is added.</span>
           </div>
         )}
-        {aiError && <div className="notice notice-bad">{aiError}</div>}
+        {aiError && <Notice tone="bad">{aiError}</Notice>}
         {made.length > 0 && (
           <p className="small muted">
             {made.length} entr{made.length === 1 ? 'y' : 'ies'} created from this document: {made.map((e) => e.title || ENTRY_TYPES[e.type].label).join(', ')}
@@ -105,13 +112,15 @@ export function DocumentPage() {
         )}
         {doc.text ? (
           <>
-            <div className="notice notice-info">Select any part of the text below, then tap “Create entry from selection”.</div>
+            <Notice tone="info">Select any part of the text below, then choose “Create entry from selection”.</Notice>
             <div id="doc-text" className="doc-text">
               {doc.text}
             </div>
           </>
         ) : (
-          <Empty title="No readable text">This file is stored, but its text could not be read (scanned PDFs and Word files are not read yet).</Empty>
+          <Empty icon={FileX} title="No readable text">
+            This file is stored, but its text could not be read (scanned PDFs and Word files are not read yet).
+          </Empty>
         )}
       </main>
       {selection && !picking && !entry && (

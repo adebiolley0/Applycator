@@ -1,50 +1,197 @@
-import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Archive, Briefcase, ChartNoAxesColumn, CircleUser, Search, Settings } from 'lucide-react';
+import { db, getLocal } from './db';
+import { followSession, useSession, useSyncStatus, type Session } from './sync/session';
+import { listenForGoogleReturn } from './sync/google';
 import { ApplicationsPage } from './ui/ApplicationsPage';
 import { NewApplicationPage } from './ui/NewApplicationPage';
 import { ApplicationPage } from './ui/ApplicationPage';
 import { WorkspacePage } from './ui/WorkspacePage';
 import { VaultPage } from './ui/VaultPage';
 import { DocumentPage } from './ui/DocumentPage';
-import { CompanyPage, InsightsPage, SearchPage, SettingsPage } from './ui/OtherPages';
-import { ToastHost } from './ui/common';
+import { CompanyPage, InsightsPage, SearchPage } from './ui/OtherPages';
+import { SettingsPage } from './ui/SettingsPage';
+import { AccountPage } from './ui/AccountPage';
+import { AuthCallbackPage, ForgotPasswordPage, PrivacyPage, SignInPage, SignUpPage, VerifyEmailPage, WelcomePage } from './ui/AuthPages';
+import { BrandMark, Wordmark } from './ui/Brand';
+import { ConfirmHost, DockActionContext, ICON, PrimaryButton, ToastHost, type PrimaryAction } from './ui/common';
+import { SyncChip } from './ui/SyncChip';
 
-function TabBar() {
-  const { pathname } = useLocation();
-  // Only the two top-level screens show the tab bar.
-  if (pathname !== '/' && pathname !== '/vault') return null;
+const HOME_SCREENS = ['/', '/vault', '/settings'];
+
+function Sidebar({ session }: { session: Session }) {
+  const active = useLiveQuery(async () => (await db.applications.toArray()).filter((a) => !['accepted', 'rejected', 'withdrawn', 'ghosted', 'closed'].includes(a.status)).length, [], 0);
+  const link = ({ isActive }: { isActive: boolean }) => `side-link${isActive ? ' active' : ''}`;
   return (
-    <nav className="tabbar" aria-label="Main">
-      <NavLink to="/" end>
-        <span className="tab-icon" aria-hidden>▤</span>
+    <nav className="sidebar" aria-label="Main">
+      <Link to="/" className="sidebar-brand">
+        <BrandMark size={30} />
+        <Wordmark />
+      </Link>
+      <NavLink to="/" end className={link}>
+        <Briefcase {...ICON} aria-hidden />
         Applications
+        {active > 0 && <span className="tab-count">{active}</span>}
       </NavLink>
-      <NavLink to="/vault">
-        <span className="tab-icon" aria-hidden>▣</span>
+      <NavLink to="/vault" className={link}>
+        <Archive {...ICON} aria-hidden />
         Vault
       </NavLink>
+      <NavLink to="/search" className={link}>
+        <Search {...ICON} aria-hidden />
+        Search
+      </NavLink>
+      <NavLink to="/insights" className={link}>
+        <ChartNoAxesColumn {...ICON} aria-hidden />
+        Insights
+      </NavLink>
+      <NavLink to="/settings" className={link}>
+        <Settings {...ICON} aria-hidden />
+        Settings
+      </NavLink>
+      <div className="sidebar-foot">
+        {session.status === 'signedIn' || session.status === 'expired' ? (
+          <>
+            <SyncChip />
+            <Link to="/account" className="sidebar-account">
+              <span className="avatar" aria-hidden>
+                {(session.user.name || session.user.email)[0].toUpperCase()}
+              </span>
+              <span className="grow">
+                <span className="truncate small" style={{ display: 'block', fontWeight: 600 }}>
+                  {session.user.name || 'Your account'}
+                </span>
+                <span className="truncate small muted" style={{ display: 'block' }}>
+                  {session.user.email}
+                </span>
+              </span>
+            </Link>
+          </>
+        ) : (
+          <>
+            <span className="small muted">Only on this device. Sign in to keep your data safe and in step everywhere.</span>
+            <Link to="/signin" className="btn btn-small">
+              Sign in
+            </Link>
+          </>
+        )}
+      </div>
     </nav>
+  );
+}
+
+function Dock({ action }: { action: PrimaryAction | null }) {
+  const link = ({ isActive }: { isActive: boolean }) => `dock-link${isActive ? ' active' : ''}`;
+  return (
+    <nav className="dock" aria-label="Main">
+      <NavLink to="/" end className={link}>
+        <Briefcase {...ICON} aria-hidden />
+        Applications
+      </NavLink>
+      <NavLink to="/vault" className={link}>
+        <Archive {...ICON} aria-hidden />
+        Vault
+      </NavLink>
+      <NavLink to="/settings" className={link}>
+        <CircleUser {...ICON} aria-hidden />
+        You
+      </NavLink>
+      {action && <PrimaryButton action={action} className="dock-action" compact />}
+    </nav>
+  );
+}
+
+/** Shown when the server ended this device's session; the data is still here. */
+function SessionBanner({ session }: { session: Session }) {
+  const { pending } = useSyncStatus();
+  if (session.status !== 'expired') return null;
+  return (
+    <div className="banner" role="status">
+      <span>
+        You are signed out on this device.{pending > 0 ? ` ${pending} change${pending === 1 ? ' is' : 's are'} waiting to be uploaded.` : ''}
+      </span>
+      <Link to="/signin" className="link-btn">
+        Sign in again
+      </Link>
+    </div>
+  );
+}
+
+function Shell({ session }: { session: Session }) {
+  const [dockAction, setDockAction] = useState<PrimaryAction | null>(null);
+  const { pathname } = useLocation();
+  return (
+    <DockActionContext.Provider value={setDockAction}>
+      <div className="shell">
+        <Sidebar session={session} />
+        <div className="shell-main">
+          <SessionBanner session={session} />
+          <Routes>
+            <Route path="/" element={<ApplicationsPage />} />
+            <Route path="/new" element={<NewApplicationPage />} />
+            <Route path="/app/:id" element={<ApplicationPage />} />
+            <Route path="/app/:id/write/:itemId" element={<WorkspacePage />} />
+            <Route path="/company/:id" element={<CompanyPage />} />
+            <Route path="/vault" element={<VaultPage />} />
+            <Route path="/vault/doc/:id" element={<DocumentPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/insights" element={<InsightsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/account" element={session.status === 'guest' ? <Navigate to="/signin" replace /> : <AccountPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
+        {HOME_SCREENS.includes(pathname) && <Dock action={dockAction} />}
+      </div>
+    </DockActionContext.Provider>
+  );
+}
+
+function Root() {
+  const session = useSession();
+  const navigate = useNavigate();
+  // A first visit starts at the welcome screen. Anyone who has data here, or chose to stay local, goes straight in.
+  const started = useLiveQuery(
+    async () => Boolean(await getLocal('localOnly')) || (await db.applications.count()) + (await db.entries.count()) + (await db.documents.count()) + (await db.inbox.count()) > 0,
+    [],
+    undefined,
+  );
+
+  useEffect(() => followSession(session), [session.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    // Phone apps: the system browser hands back control after Google sign-in.
+    let stop = () => {};
+    void listenForGoogleReturn((params) => navigate(`/auth/callback?${params.toString()}`, { replace: true })).then((s) => (stop = s));
+    return () => stop();
+  }, [navigate]);
+
+  if (session.status === 'loading' || started === undefined) return null;
+  const signedIn = session.status === 'signedIn';
+  const mayEnter = session.status !== 'guest' || started;
+
+  return (
+    <Routes>
+      <Route path="/welcome" element={signedIn || started ? <Navigate to="/" replace /> : <WelcomePage />} />
+      <Route path="/signin" element={signedIn ? <Navigate to="/" replace /> : <SignInPage />} />
+      <Route path="/signup" element={signedIn ? <Navigate to="/" replace /> : <SignUpPage />} />
+      <Route path="/verify" element={signedIn ? <Navigate to="/" replace /> : <VerifyEmailPage />} />
+      <Route path="/forgot" element={<ForgotPasswordPage />} />
+      <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="*" element={mayEnter ? <Shell session={session} /> : <Navigate to="/welcome" replace />} />
+    </Routes>
   );
 }
 
 export function App() {
   return (
     <HashRouter>
-      <div className="app">
-        <Routes>
-          <Route path="/" element={<ApplicationsPage />} />
-          <Route path="/new" element={<NewApplicationPage />} />
-          <Route path="/app/:id" element={<ApplicationPage />} />
-          <Route path="/app/:id/write/:itemId" element={<WorkspacePage />} />
-          <Route path="/company/:id" element={<CompanyPage />} />
-          <Route path="/vault" element={<VaultPage />} />
-          <Route path="/vault/doc/:id" element={<DocumentPage />} />
-          <Route path="/search" element={<SearchPage />} />
-          <Route path="/insights" element={<InsightsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-        </Routes>
-        <TabBar />
-        <ToastHost />
-      </div>
+      <Root />
+      <ConfirmHost />
+      <ToastHost />
     </HashRouter>
   );
 }

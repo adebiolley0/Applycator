@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, logEvent } from '../db';
 import type { Application, Company, Interview, InterviewOutcome } from '../core/types';
 import { INTERVIEW_TYPES, fmtDate, nowIso, uid } from '../core/domain';
-import { Empty, Field, Select, Sheet, TextArea, TextInput, fromDateTimeInput, toDateTimeInput, useDraft } from './common';
+import { MessagesSquare, Plus, X } from 'lucide-react';
+import { Empty, Field, ICON_SMALL, Select, Sheet, TextArea, TextInput, confirmDialog, fromDateTimeInput, toDateTimeInput, useDraft } from './common';
 import { EmailSheet } from './ApplicationPage';
 
 const OUTCOMES: { id: InterviewOutcome; label: string }[] = [
@@ -34,14 +35,16 @@ export function InterviewsTab({ app, company }: { app: Application; company?: Co
   return (
     <div>
       {sorted.length === 0 && (
-        <Empty title="No interviews yet">Add each round here: schedule, preparation, the questions you were asked, and your debrief.</Empty>
+        <Empty icon={MessagesSquare} title="No interviews yet">
+          Add each round here: schedule, preparation, the questions you were asked, and your debrief.
+        </Empty>
       )}
       <div className="list">
         {sorted.map((iv, i) => {
           const prepDone = iv.prep.filter((p) => p.done).length;
           return (
             <button key={iv.id} className="card" onClick={() => setEditing({ interview: iv, isNew: false })}>
-              <div className="spread">
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <span className="card-title">
                   Round {i + 1}: {iv.type}
                 </span>
@@ -64,7 +67,8 @@ export function InterviewsTab({ app, company }: { app: Application; company?: Co
         })}
       </div>
       <button className="btn btn-block" style={{ marginTop: 12 }} onClick={() => setEditing({ interview: blank(app.id), isNew: true })}>
-        ＋ Add interview
+        <Plus {...ICON_SMALL} aria-hidden />
+        Add interview
       </button>
       {editing && (
         <InterviewSheet key={editing.interview.id} app={app} company={company} initial={editing.interview} isNew={editing.isNew} onClose={() => setEditing(undefined)} />
@@ -98,7 +102,7 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
   return (
     <Sheet title={props.isNew ? 'Add interview' : 'Interview'} onClose={props.onClose} wide>
       <Select label="Type" value={iv.type} onChange={(type) => patch({ type })} options={INTERVIEW_TYPES.map((t) => ({ id: t, label: t }))} />
-      <div className="grid-2">
+      <div className="grid-2 stack-narrow">
         <Field label="Date and time">
           <input type="datetime-local" value={toDateTimeInput(iv.at)} onChange={(e) => patch({ at: fromDateTimeInput(e.target.value) })} />
         </Field>
@@ -122,8 +126,8 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
             onChange={() => patch({ prep: iv.prep.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
           />
           <span className={`grow ${p.done ? 'done' : ''}`}>{p.text}</span>
-          <button className="icon-btn" aria-label="Remove" onClick={() => patch({ prep: iv.prep.filter((_, j) => j !== i) })}>
-            ✕
+          <button className="icon-btn small" aria-label="Remove" onClick={() => patch({ prep: iv.prep.filter((_, j) => j !== i) })}>
+            <X {...ICON_SMALL} />
           </button>
         </div>
       ))}
@@ -168,7 +172,7 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
         </button>
       )}
 
-      <div className="row">
+      <div className="sheet-foot">
         <button className="btn btn-primary grow" onClick={save}>
           Save
         </button>
@@ -176,7 +180,7 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
           <button
             className="btn btn-danger"
             onClick={async () => {
-              if (!confirm('Delete this interview?')) return;
+              if (!(await confirmDialog({ title: 'Delete this interview?', message: 'Its preparation notes, questions and debrief are deleted too.', confirmLabel: 'Delete', danger: true }))) return;
               await db.interviews.delete(iv.id);
               props.onClose();
             }}

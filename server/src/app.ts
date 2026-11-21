@@ -132,6 +132,7 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
     password: { minLength: config.password.minLength },
     legal: { termsVersion: config.legal.termsVersion },
     limits: { blobBytes: config.limits.blobBytes },
+    devMailbox: config.mail.devMailbox && ctx.mailer instanceof DevMailer,
   }));
 
   authRoutes(app, ctx);

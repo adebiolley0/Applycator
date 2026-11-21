@@ -45,7 +45,7 @@ export function EntryReviewSheet(props: { proposals: EntryProposal[]; costText: 
           </span>
         </label>
       ))}
-      <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--bg)', paddingTop: 8 }}>
+      <div className="sheet-foot">
         <button className="btn grow" onClick={() => setPicked(picked.size ? new Set() : new Set(props.proposals.map((p) => p.entry.id)))}>
           {picked.size ? 'Uncheck all' : 'Check all'}
         </button>
@@ -114,7 +114,7 @@ export function EvidenceReviewSheet(props: {
         const r = reqById.get(s.requirementId);
         if (!r) return null;
         return (
-          <label key={s.requirementId} className="check-row" style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+          <label key={s.requirementId} className="check-row" style={{ borderTop: '1px solid var(--rule)', paddingTop: 12 }}>
             <input type="checkbox" checked={picked.has(s.requirementId)} onChange={() => toggle(s.requirementId)} />
             <span className="grow">
               <span className={`badge ${STRENGTH_CLASS[s.strength]}`}>{STRENGTH_LABEL[s.strength]}</span> {r.text}
@@ -133,7 +133,7 @@ export function EvidenceReviewSheet(props: {
           </label>
         );
       })}
-      <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--bg)', paddingTop: 8 }}>
+      <div className="sheet-foot">
         <button className="btn grow" onClick={() => setPicked(picked.size ? new Set() : new Set(props.suggestions.map((s) => s.requirementId)))}>
           {picked.size ? 'Uncheck all' : 'Check all'}
         </button>

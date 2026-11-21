@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Banknote, Building2, CalendarClock, Check, ExternalLink, Laptop, Mail, MapPin, Trash2 } from 'lucide-react';
 import { db, deleteApplication, logEvent, setStatus } from '../db';
 import type { Application, Company, Contact, Status } from '../core/types';
-import { STATUSES, fmtDate, isClosed, nowIso, statusLabel } from '../core/domain';
+import { ACTIVE_STATUSES, STATUSES, fmtDate, isClosed, nowIso, statusLabel } from '../core/domain';
 import { nextFollowUp } from '../core/reminders';
 import { fillTemplate, mailtoUrl } from '../core/templates';
 import { copyText } from '../core/export';
 import { ATS_LABELS } from '../core/ats';
 import { reparseRequirements } from '../actions';
-import { Chips, Field, SavedInput, Sheet, StatusBadge, TextArea, TextInput, TopBar, toDateInput, toast, useSettings } from './common';
+import { Field, ICON_SMALL, Monogram, Notice, SavedInput, Sheet, StatusBadge, Tabs, TextArea, TextInput, TopBar, confirmDialog, toDateInput, toast, useSettings } from './common';
 import { RequirementsTab } from './AppRequirements';
 import { SubmitTab } from './AppSubmit';
 import { InterviewsTab } from './AppInterviews';
@@ -40,9 +41,9 @@ export function ApplicationPage() {
   return (
     <>
       <TopBar title={app.title} sub={company?.name} back="/" actions={<StatusBadge status={app.status} />} />
-      <main className="page no-tabs">
+      <main className="page">
         <div className="subtabs">
-          <Chips ariaLabel="Sections" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[...TABS]} />
+          <Tabs ariaLabel="Sections" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[...TABS]} />
         </div>
         {tab === 'overview' && <OverviewTab app={app} company={company} />}
         {tab === 'requirements' && <RequirementsTab app={app} />}
@@ -66,6 +67,9 @@ function OverviewTab({ app, company }: { app: Application; company?: Company }) 
   const [accepted, setAccepted] = useState(false);
   const save = (patch: Partial<Application>) => db.applications.update(app.id, { ...patch, updatedAt: nowIso() });
   const followUp = nextFollowUp(app, settings.followUpDays);
+  const closed = isClosed(app.status);
+  // For a closed application the track shows how far it got.
+  const reached = ACTIVE_STATUSES.indexOf(closed ? (app.stageReached ?? 'saved') : app.status);
 
   async function changeStatus(status: Status) {
     await setStatus(app, status);
@@ -75,7 +79,60 @@ function OverviewTab({ app, company }: { app: Application; company?: Company }) 
 
   return (
     <div>
-      <div className="card">
+      <div className="app-head">
+        <Monogram name={company?.name ?? ''} />
+        <div className="grow">
+          <h2>{app.title}</h2>
+          <div className="facts">
+            {company && (
+              <span>
+                <Building2 {...ICON_SMALL} aria-hidden />
+                <Link to={`/company/${company.id}`}>{company.name}</Link>
+              </span>
+            )}
+            {app.location && (
+              <span>
+                <MapPin {...ICON_SMALL} aria-hidden />
+                {app.location}
+              </span>
+            )}
+            {app.workModel && (
+              <span>
+                <Laptop {...ICON_SMALL} aria-hidden />
+                {app.workModel}
+              </span>
+            )}
+            {app.salary && (
+              <span>
+                <Banknote {...ICON_SMALL} aria-hidden />
+                {app.salary}
+              </span>
+            )}
+            {app.deadline && !app.appliedAt && (
+              <span>
+                <CalendarClock {...ICON_SMALL} aria-hidden />
+                Apply by {fmtDate(app.deadline)}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="stage-track" role="group" aria-label="Stage">
+        {ACTIVE_STATUSES.map((s, i) => (
+          <button
+            key={s}
+            className={`stage-step${i <= reached ? ' reached' : ''}${!closed && i === reached ? ' current' : ''}`}
+            aria-pressed={app.status === s}
+            title={`Move to ${statusLabel(s)}`}
+            onClick={() => changeStatus(s)}
+          >
+            <span>{s === 'interviewing' ? 'Interviews' : statusLabel(s)}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="card" style={{ marginBottom: 6 }}>
         <Field label="Status">
           <select value={app.status} onChange={(e) => changeStatus(e.target.value as Status)} aria-label="Status">
             {STATUSES.map((s) => (
@@ -85,12 +142,12 @@ function OverviewTab({ app, company }: { app: Application; company?: Company }) 
             ))}
           </select>
         </Field>
-        {isClosed(app.status) && (
+        {closed && (
           <p className="muted small">
             This application is closed{app.stageReached ? ` (reached: ${statusLabel(app.stageReached)})` : ''}. Reminders are off.
           </p>
         )}
-        {app.appliedAt && !isClosed(app.status) && (
+        {app.appliedAt && !closed && (
           <p className="small">
             Applied {fmtDate(app.appliedAt)}
             {followUp ? ` · next follow-up ${fmtDate(followUp)}` : ''}
@@ -99,21 +156,19 @@ function OverviewTab({ app, company }: { app: Application; company?: Company }) 
         <div className="row-wrap">
           {app.status === 'saved' || app.status === 'preparing' ? (
             <button className="btn btn-primary btn-small" onClick={() => changeStatus('applied')}>
+              <Check {...ICON_SMALL} aria-hidden />
               Mark as applied
             </button>
           ) : null}
           <button className="btn btn-small" onClick={() => setEmail('follow-up')}>
+            <Mail {...ICON_SMALL} aria-hidden />
             Write email
           </button>
           {app.jobUrl && (
             <a className="btn btn-small" href={app.jobUrl} target="_blank" rel="noreferrer">
+              <ExternalLink {...ICON_SMALL} aria-hidden />
               Open job page
             </a>
-          )}
-          {company && (
-            <Link className="btn btn-small" to={`/company/${company.id}`}>
-              {company.name}
-            </Link>
           )}
         </div>
       </div>
@@ -154,13 +209,20 @@ function OverviewTab({ app, company }: { app: Application; company?: Company }) 
 
       <button
         className="btn btn-danger btn-block"
-        style={{ marginTop: 16 }}
+        style={{ marginTop: 18 }}
         onClick={async () => {
-          if (!confirm(`Delete “${app.title}” and everything in it? This cannot be undone.`)) return;
+          const ok = await confirmDialog({
+            title: 'Delete this application?',
+            message: `“${app.title}” and everything in it (requirements, drafts, interviews, notes) will be deleted. This cannot be undone.`,
+            confirmLabel: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
           await deleteApplication(app.id);
           navigate('/', { replace: true });
         }}
       >
+        <Trash2 {...ICON_SMALL} aria-hidden />
         Delete application
       </button>
 
@@ -227,7 +289,7 @@ export function EmailSheet(props: { app: Application; company?: Company; templat
       </Field>
       <TextInput label="Subject" value={current.subject} onChange={(subject) => setEdited({ ...current, subject })} />
       <TextArea label="Message" value={current.body} onChange={(body) => setEdited({ ...current, body })} rows={8} />
-      {leftover && <div className="notice">Some placeholders in {'{{…}}'} are still empty. Fill them in before sending.</div>}
+      {leftover && <Notice>Some placeholders in {'{{…}}'} are still empty. Fill them in before sending.</Notice>}
       <div className="row-wrap">
         <a
           className="btn btn-primary"
@@ -268,7 +330,7 @@ function AcceptedSheet({ app, onClose }: { app: Application; onClose: () => void
     setPicked(next);
   };
   return (
-    <Sheet title="Congratulations!" onClose={onClose}>
+    <Sheet title="Congratulations" onClose={onClose}>
       <p>This application is now closed as Accepted.</p>
       {others.length === 0 ? (
         <p className="muted">You have no other open applications.</p>
@@ -327,7 +389,7 @@ function PostingTab({ app }: { app: Application }) {
       ) : (
         <p className="muted">No posting saved yet. Paste the job text to keep a copy and extract its requirements.</p>
       )}
-      <div className="row-wrap" style={{ marginBottom: 12 }}>
+      <div className="row-wrap" style={{ marginBottom: 14 }}>
         <button className="btn btn-small" onClick={() => setEditing(true)}>
           {p ? 'Edit text' : 'Paste job text'}
         </button>

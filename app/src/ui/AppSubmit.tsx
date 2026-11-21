@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { FileText, PenLine, Plus, Send, Trash2 } from 'lucide-react';
 import { db, submitItem } from '../db';
 import type { Application, SubmitItem, SubmitKind, SubmitStatus, VaultDocument } from '../core/types';
 import { SUBMIT_KINDS, SUBMIT_STATUSES, countWords, fmtDate, isTextItem, uid } from '../core/domain';
-import { Empty, Select, Sheet, TextInput } from './common';
+import { Empty, ICON_SMALL, Select, Sheet, TextInput, confirmDialog } from './common';
 
 const STATUS_CLASS: Record<SubmitStatus, string> = {
   todo: '',
@@ -27,18 +28,27 @@ export function SubmitTab({ app }: { app: Application }) {
   return (
     <div>
       {items.length > 0 && (
-        <p className="small muted">
-          {done} of {items.length} ready or submitted. Text items open in the writing workspace.
-        </p>
+        <>
+          <div className="bar" style={{ marginBottom: 8 }} aria-hidden>
+            <span style={{ width: `${(done / items.length) * 100}%` }} />
+          </div>
+          <p className="small muted">
+            {done} of {items.length} ready or submitted. Text items open in the writing workspace.
+          </p>
+        </>
       )}
-      {items.length === 0 && <Empty title="Nothing to submit yet">Add the CV, cover letter and form questions this application asks for.</Empty>}
+      {items.length === 0 && (
+        <Empty icon={Send} title="Nothing to submit yet">
+          Add the CV, cover letter and form questions this application asks for.
+        </Empty>
+      )}
       <div className="list">
         {items.map((item) => {
           const text = isTextItem(item.kind);
           const kind = SUBMIT_KINDS.find((k) => k.id === item.kind)?.label;
           return (
             <div key={item.id} className="card">
-              <div className="spread">
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <span className="card-title">{item.label}</span>
                 <span className={`badge ${STATUS_CLASS[item.status]}`}>{SUBMIT_STATUSES.find((s) => s.id === item.status)?.label}</span>
               </div>
@@ -56,7 +66,7 @@ export function SubmitTab({ app }: { app: Application }) {
               </div>
               {!text && (item.kind === 'cv' || item.kind === 'file') && (
                 <select
-                  style={{ marginTop: 8 }}
+                  style={{ marginTop: 10 }}
                   aria-label={`Document for ${item.label}`}
                   value={item.documentId ?? ''}
                   onChange={(e) =>
@@ -76,14 +86,15 @@ export function SubmitTab({ app }: { app: Application }) {
                     ))}
                 </select>
               )}
-              <div className="row-wrap" style={{ marginTop: 8 }}>
+              <div className="row-wrap" style={{ marginTop: 10 }}>
                 {text && (
                   <Link className="btn btn-primary btn-small" to={`/app/${app.id}/write/${item.id}`}>
+                    {item.content ? <FileText {...ICON_SMALL} aria-hidden /> : <PenLine {...ICON_SMALL} aria-hidden />}
                     {item.content ? 'Open draft' : 'Start writing'}
                   </Link>
                 )}
                 <select
-                  style={{ width: 'auto', minHeight: 36, padding: '4px 8px', fontSize: '0.85rem' }}
+                  style={{ width: 'auto', minHeight: 36, padding: '4px 32px 4px 10px', fontSize: '0.875rem', backgroundPosition: 'right 9px center' }}
                   aria-label={`Status of ${item.label}`}
                   value={item.status}
                   onChange={(e) => setStatus(item, e.target.value as SubmitStatus)}
@@ -95,15 +106,16 @@ export function SubmitTab({ app }: { app: Application }) {
                   ))}
                 </select>
                 <button
-                  className="icon-btn"
+                  className="icon-btn small"
+                  style={{ marginLeft: 'auto' }}
                   aria-label={`Delete ${item.label}`}
                   onClick={async () => {
-                    if (!confirm(`Delete “${item.label}” and its drafts?`)) return;
+                    if (!(await confirmDialog({ title: `Delete “${item.label}”?`, message: 'Its draft and saved versions are deleted too.', confirmLabel: 'Delete', danger: true }))) return;
                     await db.versions.where('itemId').equals(item.id).delete();
                     await db.submitItems.delete(item.id);
                   }}
                 >
-                  🗑
+                  <Trash2 {...ICON_SMALL} />
                 </button>
               </div>
             </div>
@@ -111,7 +123,8 @@ export function SubmitTab({ app }: { app: Application }) {
         })}
       </div>
       <button className="btn btn-block" style={{ marginTop: 12 }} onClick={() => setAdding(true)}>
-        ＋ Add item
+        <Plus {...ICON_SMALL} aria-hidden />
+        Add item
       </button>
       {adding && <AddItemSheet applicationId={app.id} order={items.length} onClose={() => setAdding(false)} />}
     </div>

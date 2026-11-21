@@ -7,7 +7,8 @@ import type { Answer, Application, Company, DraftVersion, Requirement, SubmitIte
 import { ENTRY_TYPES, SUBMIT_STATUSES, countWords, fmtDate, nowIso, uid } from '../core/domain';
 import { fillTemplate } from '../core/templates';
 import { copyText, letterAsDocx, letterAsPdf, letterAsText, letterFileName, saveOrShare, shareText, type LetterData } from '../core/export';
-import { Chips, Empty, Field, Sheet, TextArea, TextInput, TopBar, toast, useSettings } from './common';
+import { Check, Copy, CornerDownRight, Ellipsis, History, LoaderCircle, PanelRight, Save, Search } from 'lucide-react';
+import { Empty, Field, ICON_SMALL, Notice, SearchInput, Sheet, Tabs, TextArea, TextInput, TopBar, confirmDialog, toast, useSettings } from './common';
 
 type ContextTab = 'requirements' | 'vault' | 'answers' | 'past' | 'posting';
 
@@ -102,15 +103,21 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
         title={item.label}
         sub={`${app.title}${company ? ` · ${company.name}` : ''}`}
         back={`/app/${app.id}?tab=submit`}
-        actions={<span className="muted small">{saved ? 'Saved' : 'Saving…'}</span>}
+        width="full"
+        actions={
+          <span className="save-state" role="status">
+            {saved ? <Check {...ICON_SMALL} aria-hidden /> : <LoaderCircle {...ICON_SMALL} className="spin" aria-hidden />}
+            {saved ? 'Saved' : 'Saving…'}
+          </span>
+        }
       />
       <div className="ws-main">
         <div className="ws-editor">
           {item.kind === 'question' && <div className="ws-question">{item.label}</div>}
           {item.status === 'submitted' && (
-            <div className="notice notice-info">
+            <Notice tone="info">
               Submitted {fmtDate(item.submittedAt)}. The copy you sent is kept under Versions and will not change if you keep editing.
-            </div>
+            </Notice>
           )}
           <textarea
             ref={area}
@@ -136,13 +143,17 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
           {words}
           {item.wordLimit ? ` / ${item.wordLimit}` : ''} words
         </span>
+        <span className="spacer" />
         <button className="btn btn-small ws-context-btn" onClick={() => setSheet('context')}>
+          <PanelRight {...ICON_SMALL} aria-hidden />
           Context
         </button>
         <button className="btn btn-small" onClick={() => setSheet('save')} disabled={!text.trim()}>
+          <Save {...ICON_SMALL} aria-hidden />
           Save version
         </button>
         <button className="btn btn-small" onClick={() => setSheet('versions')}>
+          <History {...ICON_SMALL} aria-hidden />
           Versions{versions.length ? ` (${versions.length})` : ''}
         </button>
         <button
@@ -153,9 +164,11 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
             toast('Copied to clipboard');
           }}
         >
+          <Copy {...ICON_SMALL} aria-hidden />
           Copy
         </button>
         <button className="btn btn-small" onClick={() => setSheet('more')}>
+          <Ellipsis {...ICON_SMALL} aria-hidden />
           More
         </button>
       </div>
@@ -273,7 +286,9 @@ function VersionsSheet(props: { versions: DraftVersion[]; current: string; onRes
                 <div className="row-wrap" style={{ marginTop: 8 }}>
                   <button
                     className="btn btn-small"
-                    onClick={() => confirm(`Replace your current draft with “${v.name}”?`) && props.onRestore(v.content)}
+                    onClick={async () => {
+                      if (await confirmDialog({ title: `Restore “${v.name}”?`, message: 'It replaces your current draft. Save the draft as a version first if you want to keep it.', confirmLabel: 'Restore' })) props.onRestore(v.content);
+                    }}
                   >
                     Restore
                   </button>
@@ -287,7 +302,12 @@ function VersionsSheet(props: { versions: DraftVersion[]; current: string; onRes
                     Copy
                   </button>
                   {!v.locked && (
-                    <button className="btn btn-small btn-danger" onClick={() => confirm(`Delete version “${v.name}”?`) && db.versions.delete(v.id)}>
+                    <button
+                      className="btn btn-small btn-quiet"
+                      onClick={async () => {
+                        if (await confirmDialog({ title: `Delete version “${v.name}”?`, confirmLabel: 'Delete', danger: true })) await db.versions.delete(v.id);
+                      }}
+                    >
                       Delete
                     </button>
                   )}
@@ -423,7 +443,7 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
 
   return (
     <div>
-      <Chips
+      <Tabs
         ariaLabel="Context"
         value={tab}
         onChange={(t) => {
@@ -438,8 +458,11 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
           { id: 'posting', label: 'Posting' },
         ]}
       />
+      <div style={{ height: 14 }} />
       {tab !== 'requirements' && tab !== 'posting' && (
-        <input type="search" placeholder="Search" aria-label="Search context" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 8 }} />
+        <div style={{ marginBottom: 10 }}>
+          <SearchInput value={q} onChange={setQ} placeholder="Search" ariaLabel="Search context" icon={<Search {...ICON_SMALL} aria-hidden />} />
+        </div>
       )}
 
       {tab === 'requirements' && (
@@ -457,8 +480,11 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
                 {r.entryIds.map((id) => {
                   const e = entryById.get(id);
                   return e ? (
-                    <div key={id} className="spread small" style={{ marginTop: 6 }}>
-                      <span>↳ {e.title}</span>
+                    <div key={id} className="spread small" style={{ marginTop: 8 }}>
+                      <span className="row" style={{ gap: 6 }}>
+                        <CornerDownRight {...ICON_SMALL} aria-hidden style={{ color: 'var(--ink-3)' }} />
+                        {e.title}
+                      </span>
                       <button className="btn btn-small" onClick={() => props.onInsert(entryText(e))}>
                         Insert
                       </button>

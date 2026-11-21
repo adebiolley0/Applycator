@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, deleteEverything, saveSettings } from '../db';
-import type { Answer, Application, Contact, Interview, Note, Settings, Status, SubmitItem, VaultEntry } from '../core/types';
+import { ChartNoAxesColumn, ChevronRight, ExternalLink, Search, SearchX, Trash2 } from 'lucide-react';
+import { db } from '../db';
+import type { Answer, Application, Contact, Interview, Note, Status, SubmitItem, VaultEntry } from '../core/types';
 import { ENTRY_TYPES, STATUSES, daysBetween, fmtDate, isClosed, statusLabel } from '../core/domain';
 import { ATS_LABELS, domainOf } from '../core/ats';
-import { DEFAULT_TEMPLATES } from '../core/templates';
-import { AiSettingsSection } from './AiSettings';
-import { Empty, SavedInput, StatusBadge, TopBar, toast, useCompanies, useSettings } from './common';
+import { Empty, ICON, ICON_SMALL, Monogram, SavedInput, SearchInput, StatusBadge, TopBar, confirmDialog, useCompanies } from './common';
 
 export function CompanyPage() {
   const { id = '' } = useParams();
@@ -15,13 +14,25 @@ export function CompanyPage() {
   const company = useLiveQuery(() => db.companies.get(id), [id]);
   const apps = useLiveQuery(() => db.applications.where('companyId').equals(id).toArray(), [id], [] as Application[]);
   const contacts = useLiveQuery(() => db.contacts.where('companyId').equals(id).toArray(), [id], [] as Contact[]);
-  if (!company) return <TopBar title="Company" back />;
+  if (!company) return <TopBar title="Company" back width="narrow" />;
   const save = (patch: Partial<typeof company>) => db.companies.update(id, patch);
 
   return (
     <>
-      <TopBar title={company.name} sub={company.ats !== 'unknown' ? `Careers site runs on ${ATS_LABELS[company.ats]}` : undefined} back />
-      <main className="page no-tabs">
+      <TopBar title={company.name} sub={company.ats !== 'unknown' ? `Careers site runs on ${ATS_LABELS[company.ats]}` : undefined} back width="narrow" />
+      <main className="page narrow">
+        <div className="app-head">
+          <Monogram name={company.name} />
+          <div className="grow">
+            <h2>{company.name}</h2>
+            <div className="facts">
+              <span>
+                {apps.length} application{apps.length === 1 ? '' : 's'}
+              </span>
+              {company.ats !== 'unknown' && <span>{ATS_LABELS[company.ats]}</span>}
+            </div>
+          </div>
+        </div>
         <SavedInput label="Name" value={company.name} onSave={(name) => save({ name })} />
         <SavedInput
           label="Website"
@@ -30,21 +41,17 @@ export function CompanyPage() {
           onSave={(website) => save({ website, domains: [...new Set([...company.domains, domainOf(website)].filter(Boolean))] })}
         />
         <SavedInput label="Careers page" type="url" value={company.careersUrl} onSave={(careersUrl) => save({ careersUrl })} />
-        <SavedInput
-          label="Notes: what they do, why you're interested, culture, news"
-          value={company.notes}
-          onSave={(notes) => save({ notes })}
-          multiline
-          rows={5}
-        />
+        <SavedInput label="Notes: what they do, why you're interested, culture, news" value={company.notes} onSave={(notes) => save({ notes })} multiline rows={5} />
         <div className="row-wrap">
           {company.website && (
             <a className="btn btn-small" href={company.website} target="_blank" rel="noreferrer">
+              <ExternalLink {...ICON_SMALL} aria-hidden />
               Open website
             </a>
           )}
           {company.careersUrl && (
             <a className="btn btn-small" href={company.careersUrl} target="_blank" rel="noreferrer">
+              <ExternalLink {...ICON_SMALL} aria-hidden />
               Open careers page
             </a>
           )}
@@ -54,7 +61,7 @@ export function CompanyPage() {
         <div className="list">
           {apps.map((a) => (
             <Link key={a.id} to={`/app/${a.id}`} className="card">
-              <div className="spread">
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <span className="card-title">{a.title}</span>
                 <StatusBadge status={a.status} />
               </div>
@@ -67,33 +74,42 @@ export function CompanyPage() {
         </div>
 
         <h3>People · {contacts.length}</h3>
-        {contacts.map((c) => (
-          <div key={c.id} className="card">
-            <div className="card-title">{c.name}</div>
-            <div className="card-meta">
-              {c.role}
-              {c.email && (
-                <>
-                  {' · '}
-                  <a href={`mailto:${c.email}`}>{c.email}</a>
-                </>
-              )}
-            </div>
+        {contacts.length > 0 && (
+          <div className="group">
+            {contacts.map((c) => (
+              <div key={c.id} className="group-row">
+                <span className="grow">
+                  <span className="card-title" style={{ display: 'block' }}>
+                    {c.name}
+                  </span>
+                  <span className="card-meta" style={{ display: 'block' }}>
+                    {c.role}
+                    {c.email && (
+                      <>
+                        {c.role ? ' · ' : ''}
+                        <a href={`mailto:${c.email}`}>{c.email}</a>
+                      </>
+                    )}
+                  </span>
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
         {contacts.length === 0 && <p className="muted small">Add contacts from an application’s People tab.</p>}
 
         {apps.length === 0 && (
           <button
             className="btn btn-danger btn-block"
-            style={{ marginTop: 16 }}
+            style={{ marginTop: 18 }}
             onClick={async () => {
-              if (!confirm(`Delete ${company.name}?`)) return;
+              if (!(await confirmDialog({ title: `Delete ${company.name}?`, message: 'Its contacts are deleted too.', confirmLabel: 'Delete', danger: true }))) return;
               await db.contacts.where('companyId').equals(id).delete();
               await db.companies.delete(id);
               navigate('/', { replace: true });
             }}
           >
+            <Trash2 {...ICON_SMALL} aria-hidden />
             Delete company
           </button>
         )}
@@ -170,21 +186,28 @@ export function SearchPage() {
 
   return (
     <>
-      <TopBar title="Search" back />
-      <main className="page no-tabs">
-        <input type="search" autoFocus placeholder="Search everything" aria-label="Search everything" value={q} onChange={(e) => setQ(e.target.value)} />
-        {needle.length >= 2 && hits.length === 0 && <Empty title="No results" />}
+      <TopBar title="Search" back width="narrow" />
+      <main className="page narrow">
+        <SearchInput value={q} onChange={setQ} placeholder="Search everything" ariaLabel="Search everything" autoFocus icon={<Search {...ICON_SMALL} aria-hidden />} />
+        {needle.length >= 2 && hits.length === 0 && <Empty icon={SearchX} title="No results" />}
         {groups.map((g) => (
           <section key={g}>
             <h3>{g}</h3>
-            <div className="list">
+            <div className="group">
               {hits
                 .filter((h) => h.group === g)
                 .slice(0, 30)
                 .map((h) => (
-                  <Link key={h.key} to={h.to} className="card">
-                    <div className="card-title">{h.title}</div>
-                    <div className="card-meta">{h.detail}</div>
+                  <Link key={h.key} to={h.to} className="group-row">
+                    <span className="grow">
+                      <span className="card-title" style={{ display: 'block' }}>
+                        {h.title}
+                      </span>
+                      <span className="card-meta" style={{ display: 'block' }}>
+                        {h.detail}
+                      </span>
+                    </span>
+                    <ChevronRight {...ICON} className="chev" aria-hidden />
                   </Link>
                 ))}
             </div>
@@ -194,14 +217,20 @@ export function SearchPage() {
           <>
             <h3>Interview question log · {allQuestions.length}</h3>
             {allQuestions.length === 0 && <p className="muted small">Questions you record in interviews are collected here.</p>}
-            <div className="list">
-              {allQuestions.map((x) => (
-                <Link key={x.key} to={`/app/${x.appId}?tab=interviews`} className="card">
-                  <div>{x.line}</div>
-                  <div className="card-meta">{x.type}</div>
-                </Link>
-              ))}
-            </div>
+            {allQuestions.length > 0 && (
+              <div className="group">
+                {allQuestions.map((x) => (
+                  <Link key={x.key} to={`/app/${x.appId}?tab=interviews`} className="group-row">
+                    <span className="grow">
+                      <span style={{ display: 'block' }}>{x.line}</span>
+                      <span className="card-meta" style={{ display: 'block' }}>
+                        {x.type}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </>
         )}
       </main>
@@ -224,10 +253,12 @@ export function InsightsPage() {
 
   return (
     <>
-      <TopBar title="Insights" back />
-      <main className="page no-tabs">
+      <TopBar title="Insights" back width="narrow" />
+      <main className="page narrow">
         {apps.length === 0 ? (
-          <Empty title="Nothing to show yet">Numbers appear once you have applications.</Empty>
+          <Empty icon={ChartNoAxesColumn} title="Nothing to show yet">
+            Numbers appear once you have applications.
+          </Empty>
         ) : (
           <>
             <div className="stat-grid">
@@ -250,10 +281,10 @@ export function InsightsPage() {
               { label: 'Reached interviews', n: interviewed },
               { label: 'Got an offer', n: offers },
             ].map((row) => (
-              <div key={row.label} style={{ marginBottom: 10 }}>
-                <div className="spread small">
-                  <span>{row.label}</span>
-                  <span>
+              <div key={row.label} style={{ marginBottom: 14 }}>
+                <div className="spread small" style={{ marginBottom: 6 }}>
+                  <span style={{ fontWeight: 600 }}>{row.label}</span>
+                  <span className="muted nums">
                     {row.n} of {applied.length} ({pct(row.n)}%)
                   </span>
                 </div>
@@ -263,108 +294,28 @@ export function InsightsPage() {
               </div>
             ))}
             <h3>By status</h3>
-            {STATUSES.map((s) => {
-              const n = apps.filter((a) => a.status === s.id).length;
-              return n ? (
-                <div key={s.id} className="spread small" style={{ padding: '4px 0' }}>
-                  <span>{s.label}</span>
-                  <span>{n}</span>
-                </div>
-              ) : null;
-            })}
+            <div>
+              {STATUSES.map((s) => {
+                const n = apps.filter((a) => a.status === s.id).length;
+                return n ? (
+                  <div key={s.id} className="kv">
+                    <span>{s.label}</span>
+                    <span className="nums">{n}</span>
+                  </div>
+                ) : null;
+              })}
+            </div>
             <h3>Where you found them</h3>
-            {[...bySource.entries()].map(([source, n]) => (
-              <div key={source} className="spread small" style={{ padding: '4px 0' }}>
-                <span>{source}</span>
-                <span>{n}</span>
-              </div>
-            ))}
+            <div>
+              {[...bySource.entries()].map(([source, n]) => (
+                <div key={source} className="kv">
+                  <span>{source}</span>
+                  <span className="nums">{n}</span>
+                </div>
+              ))}
+            </div>
           </>
         )}
-      </main>
-    </>
-  );
-}
-
-export function SettingsPage() {
-  const settings = useSettings();
-  const [open, setOpen] = useState<string>();
-  const save = (patch: Partial<Settings>) => saveSettings({ ...settings, ...patch });
-  const profile = (patch: Partial<Settings['profile']>) => save({ profile: { ...settings.profile, ...patch } });
-  const template = (id: string, patch: { subject?: string; body?: string }) =>
-    save({ templates: settings.templates.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
-
-  return (
-    <>
-      <TopBar title="Settings" back />
-      <main className="page no-tabs">
-        <div className="notice notice-info">Everything is stored only on this device. There is no backup yet: uninstalling the app or clearing its data deletes it.</div>
-        <h3>About you (used in emails and exported letters)</h3>
-        <SavedInput label="Full name" value={settings.profile.name} onSave={(name) => profile({ name })} />
-        <SavedInput label="Email" type="email" value={settings.profile.email} onSave={(email) => profile({ email })} />
-        <SavedInput label="Phone" type="tel" value={settings.profile.phone} onSave={(phone) => profile({ phone })} />
-        <SavedInput label="City / address" value={settings.profile.address} onSave={(address) => profile({ address })} />
-        <SavedInput label="Links (LinkedIn, GitHub, website)" value={settings.profile.links} onSave={(links) => profile({ links })} />
-
-        <h3>Reminders</h3>
-        <SavedInput
-          label="Follow up after (days since applying, comma-separated)"
-          value={settings.followUpDays.join(', ')}
-          onSave={(v) => {
-            const days = v
-              .split(',')
-              .map((x) => parseInt(x, 10))
-              .filter((n) => n > 0)
-              .sort((a, b) => a - b);
-            if (days.length) void save({ followUpDays: days });
-            else toast('Enter at least one number of days');
-          }}
-        />
-        <SavedInput
-          label="Suggest “Ghosted” after (days without news)"
-          type="number"
-          value={String(settings.ghostDays)}
-          onSave={(v) => parseInt(v, 10) > 0 && save({ ghostDays: parseInt(v, 10) })}
-        />
-
-        <AiSettingsSection settings={settings} save={save} />
-
-        <h3>Email templates</h3>
-        <p className="muted small">
-          Placeholders: {'{{role}} {{company}} {{applied_date}} {{my_name}} {{contact_name}} {{contact_first_name}}'}
-        </p>
-        <div className="list">
-          {settings.templates.map((t) => (
-            <div key={t.id} className="card">
-              <button className="btn btn-small" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? undefined : t.id)}>
-                {open === t.id ? '▾' : '▸'} {t.name}
-              </button>
-              {open === t.id && (
-                <div style={{ marginTop: 10 }}>
-                  <SavedInput label="Subject" value={t.subject} onSave={(subject) => template(t.id, { subject })} />
-                  <SavedInput label="Message" value={t.body} onSave={(body) => template(t.id, { body })} multiline rows={8} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <button
-          className="btn btn-small"
-          style={{ marginTop: 8 }}
-          onClick={() => confirm('Reset all email templates to the originals?') && save({ templates: DEFAULT_TEMPLATES })}
-        >
-          Reset templates
-        </button>
-
-        <h3>Data</h3>
-        <button
-          className="btn btn-danger btn-block"
-          onClick={() => {
-            if (confirm('Delete ALL your data (vault, applications, drafts)? This cannot be undone.') && confirm('Really delete everything?')) void deleteEverything();
-          }}
-        >
-          Delete all data
-        </button>
       </main>
     </>
   );

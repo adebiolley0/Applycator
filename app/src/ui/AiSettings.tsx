@@ -4,7 +4,7 @@ import { db } from '../db';
 import type { AiUsageRecord, Settings } from '../core/types';
 import { PROVIDERS, isAiReady, keyFor, providerInfo } from '../ai/defaults';
 import { aiErrorMessage, type ProviderId } from '../ai/types';
-import { Field, SavedInput } from './common';
+import { Field, Notice, SavedInput } from './common';
 
 export function AiSettingsSection({ settings, save }: { settings: Settings; save: (patch: Partial<Settings>) => Promise<unknown> }) {
   const ai = settings.ai;
@@ -44,8 +44,7 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
         <span>Use AI features</span>
       </label>
       <p className="muted small">
-        When you use an AI feature, only the text it needs (for example one job posting) is sent to the provider below. Nothing is sent
-        otherwise.
+        When you use an AI feature, only the text it needs (for example one job posting) goes from this device straight to the provider below. Nothing is sent otherwise.
       </p>
       <Field label="Provider">
         <select
@@ -68,7 +67,8 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
         type="password"
         value={keyFor(ai)}
         onSave={(key) => setAi({ apiKeys: { ...ai.apiKeys, [ai.provider]: key.trim() } })}
-        hint={`${info.keyHint}. Stored only on this device. Create one at ${info.keyUrl}`}
+        hint={`${info.keyHint}. Kept on this device only, never uploaded to your account. Create one at ${info.keyUrl}`}
+        autoComplete="off"
       />
       <div className="row-wrap">
         <button className="btn btn-small" onClick={test} disabled={testing || !keyFor(ai)}>
@@ -77,12 +77,12 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
         {ai.enabled && !isAiReady(ai) && <span className="muted small">Add an API key to start.</span>}
       </div>
       {result && (
-        <div className={`notice ${result.ok ? 'notice-info' : 'notice-bad'}`} style={{ marginTop: 8 }}>
-          {result.text}
+        <div style={{ marginTop: 10 }}>
+          <Notice tone={result.ok ? 'good' : 'bad'}>{result.text}</Notice>
         </div>
       )}
       <p className="muted small" style={{ marginTop: 8 }}>
-        This month: {month.length} AI request{month.length === 1 ? '' : 's'}, {tokens.toLocaleString()} tokens
+        This month on this device: {month.length} AI request{month.length === 1 ? '' : 's'}, {tokens.toLocaleString()} tokens
         {cost > 0 ? `, about $${cost.toFixed(cost < 0.1 ? 4 : 2)}` : ''}.
       </p>
     </>

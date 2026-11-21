@@ -1,20 +1,16 @@
-// End-to-end smoke test: drives the built app in a phone-sized browser.
-// Run with: npm run build && npm run e2e
-import { createRequire } from 'node:module';
-import { preview } from 'vite';
+// End-to-end smoke test: drives the built app in a phone-sized browser, without an account
+// (everything stays on the device). Sync and accounts are covered by e2e/sync.mjs.
+// Run with: npm run build && npm run e2e   (Node 24.7+, because it starts the real backend)
 import { jsPDF } from 'jspdf';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
-
-// Playwright is expected to be installed globally (NODE_PATH) or in the project.
-const { chromium, devices } = createRequire(import.meta.url)('playwright');
+import { chromium, devices, startBackend, watch } from './harness.mjs';
 
 const shots = process.env.SHOTS_DIR;
 const work = join(tmpdir(), `applycator-e2e-${Date.now()}`);
 mkdirSync(work, { recursive: true });
-if (shots) mkdirSync(shots, { recursive: true });
 
 const pdf = new jsPDF();
 pdf.text('Jane Doe', 20, 20);
@@ -41,35 +37,31 @@ Benefits
 
 Apply by 3 March 2027`;
 
-const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'silent' });
+const backend = await startBackend();
 const browser = await chromium.launch();
 const context = await browser.newContext({ ...devices['Galaxy S9+'], acceptDownloads: true });
 const page = await context.newPage();
-const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-page.on('dialog', (d) => d.accept());
-const shot = async (name) => shots && page.screenshot({ path: join(shots, `${name}.png`) });
-const step = async (name) => {
-  // No screen may scroll sideways on a phone.
-  const [content, viewport] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-  assert.ok(content <= viewport, `${name}: page is wider than the screen (${content} > ${viewport})`);
-  console.log(`✓ ${name}`);
-};
-const base = 'http://localhost:4179/';
+const { errors, shot, step } = watch(page, shots);
+const base = `${backend.url}/`;
 // Autosave runs shortly after typing stops: wait for it to start, then to finish.
 const saved = async () => {
   await page.getByText('Saving…').waitFor();
   await page.getByText('Saved', { exact: true }).waitFor();
 };
+/** Presses the confirming button of the app's own confirmation dialog. */
+const confirm = (title, button) => page.getByRole('dialog', { name: title }).getByRole('button', { name: button, exact: true }).click();
 
 try {
   await page.goto(base);
+  await page.getByRole('heading', { name: 'Your job search, in good order.' }).waitFor();
+  await shot('welcome');
+  await page.getByRole('button', { name: 'Use it on this device only' }).click();
   await page.getByText('No applications yet').waitFor();
-  await step('empty state');
+  await step('welcome screen, then the empty app without an account');
+  await shot('empty');
 
   // --- New application from pasted text
-  await page.getByRole('link', { name: /New application/ }).click();
+  await page.getByRole('link', { name: 'New application' }).click();
   await page.getByRole('button', { name: 'Paste job text instead' }).click();
   await page.getByLabel('Job text').fill(JOB_TEXT);
   await page.getByLabel('Role title').fill('Research Engineer');
@@ -177,6 +169,8 @@ try {
   const sent = page.locator('.card', { hasText: 'Sent copy' });
   assert.match(await sent.innerText(), /Submitted/);
   await sent.getByRole('button', { name: 'Restore' }).click();
+  await confirm(/Restore “Submitted”/, 'Restore');
+  await page.getByText('Version restored').waitFor();
   assert.match(await page.getByLabel('Your text').inputValue(), /fast and reliable/);
   await step('export (PDF, Word, text), submitted snapshot survives later edits and reload');
 
@@ -334,7 +328,7 @@ try {
   await page.waitForTimeout(900);
   await page.getByRole('button', { name: 'Test connection' }).click();
   await page.getByText('Connected. Model: claude-haiku-5-5.').waitFor();
-  await page.getByText(/This month: 1 AI request/).waitFor();
+  await page.getByText(/This month on this device: 1 AI request/).waitFor();
   await shot('ai-settings');
 
   await page.goto(base);
@@ -342,6 +336,7 @@ try {
   await page.locator('a.card', { hasText: 'ML Engineer' }).click();
   await page.getByRole('tab', { name: 'Requirements' }).click();
   await page.getByRole('button', { name: /Analyse with AI/ }).click();
+  await confirm('Analyse the posting with AI?', 'Analyse');
   await page.locator('.req', { hasText: 'Production experience with PyTorch' }).waitFor();
   await page.locator('.req', { hasText: 'Based in London' }).waitFor();
   assert.equal(await page.locator('.req', { hasText: /^PyTorch/ }).count(), 0, 'untouched heuristic requirement replaced');
@@ -400,5 +395,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
-  await new Promise((resolve) => server.httpServer.close(resolve));
+  await backend.stop();
 }
