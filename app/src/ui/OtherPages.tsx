@@ -192,7 +192,7 @@ export function SearchPage() {
         {needle.length >= 2 && hits.length === 0 && <Empty icon={SearchX} title="No results" />}
         {groups.map((g) => (
           <section key={g}>
-            <h3>{g}</h3>
+            <h2 className="section-label">{g}</h2>
             <div className="group">
               {hits
                 .filter((h) => h.group === g)
@@ -215,7 +215,7 @@ export function SearchPage() {
         ))}
         {needle.length < 2 && (
           <>
-            <h3>Interview question log · {allQuestions.length}</h3>
+            <h2 className="section-label">Interview question log · {allQuestions.length}</h2>
             {allQuestions.length === 0 && <p className="muted small">Questions you record in interviews are collected here.</p>}
             {allQuestions.length > 0 && (
               <div className="group">
@@ -275,7 +275,7 @@ export function InsightsPage() {
                 <b>{interviews.length}</b>Interviews logged
               </div>
             </div>
-            <h3>Of the applications you sent</h3>
+            <h2 className="section-label">Of the applications you sent</h2>
             {[
               { label: 'Got a response', n: responded },
               { label: 'Reached interviews', n: interviewed },
@@ -293,7 +293,7 @@ export function InsightsPage() {
                 </div>
               </div>
             ))}
-            <h3>By status</h3>
+            <h2 className="section-label">By status</h2>
             <div>
               {STATUSES.map((s) => {
                 const n = apps.filter((a) => a.status === s.id).length;
@@ -305,7 +305,7 @@ export function InsightsPage() {
                 ) : null;
               })}
             </div>
-            <h3>Where you found them</h3>
+            <h2 className="section-label">Where you found them</h2>
             <div>
               {[...bySource.entries()].map(([source, n]) => (
                 <div key={source} className="kv">

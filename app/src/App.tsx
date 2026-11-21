@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, Briefcase, ChartNoAxesColumn, CircleUser, Search, Settings } from 'lucide-react';
+import { Archive, Briefcase, ChartNoAxesColumn, Search, Settings } from 'lucide-react';
 import { db, getLocal } from './db';
 import { followSession, useSession, useSyncStatus, type Session } from './sync/session';
 import { listenForGoogleReturn } from './sync/google';
@@ -95,8 +95,8 @@ function Dock({ action }: { action: PrimaryAction | null }) {
         Vault
       </NavLink>
       <NavLink to="/settings" className={link}>
-        <CircleUser {...ICON} aria-hidden />
-        You
+        <Settings {...ICON} aria-hidden />
+        Settings
       </NavLink>
       {action && <PrimaryButton action={action} className="dock-action" compact />}
     </nav>

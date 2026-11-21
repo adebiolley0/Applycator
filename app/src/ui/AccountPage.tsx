@@ -98,7 +98,7 @@ export function AccountPage() {
         {error && <Notice tone="bad">{error}</Notice>}
         {session.status === 'expired' && <Notice>You are signed out on this device. Sign in again to manage your account and continue syncing.</Notice>}
 
-        <h3>You</h3>
+        <h2 className="section-label">You</h2>
         <SavedInput label="Name" value={user.name} onSave={(name) => void act(() => updateName(name))} autoComplete="name" />
         <div className="group">
           <Row
@@ -112,7 +112,7 @@ export function AccountPage() {
           />
         </div>
 
-        <h3>Signing in</h3>
+        <h2 className="section-label">Signing in</h2>
         <div className="group">
           <Row
             title="Password"
@@ -151,7 +151,7 @@ export function AccountPage() {
         </div>
         {user.google.linked && !user.hasPassword && <p className="small muted" style={{ marginTop: 8 }}>Add a password before removing Google, so you can still sign in.</p>}
 
-        <h3>Sync</h3>
+        <h2 className="section-label">Sync</h2>
         <div className="group">
           <Row
             title={<SyncChip />}
@@ -175,7 +175,7 @@ export function AccountPage() {
           AI provider keys are not synced. They stay on the device where you typed them.
         </p>
 
-        <h3>Devices</h3>
+        <h2 className="section-label">Devices</h2>
         <div className="group">
           {(devices ?? []).map((d) => (
             <Row
@@ -216,7 +216,7 @@ export function AccountPage() {
           </button>
         </div>
 
-        <h3>Your data</h3>
+        <h2 className="section-label">Your data</h2>
         <div className="group">
           <Row
             icon={<Download {...ICON} aria-hidden />}

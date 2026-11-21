@@ -119,9 +119,9 @@ function EntriesTab({ entries, setAction }: { entries: VaultEntry[]; setAction: 
         if (!group.length) return null;
         return (
           <section key={type}>
-            <h3>
+            <h2 className="section-label">
               {ENTRY_TYPES[type].plural} · {group.length}
-            </h3>
+            </h2>
             <div className="group">
               {group.map((e) => (
                 <button key={e.id} className="group-row" onClick={() => setEditing(e)}>

@@ -91,15 +91,31 @@ export function TopBar(props: {
   );
 }
 
+/** The open sheets, the top one last. Only that one reacts to the keyboard. */
+const openSheets: string[] = [];
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /** A panel that slides up from the bottom on phones and sits centred on wide screens. */
 export function Sheet(props: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; dialog?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const sheet = ref.current;
+      if (!sheet || openSheets[openSheets.length - 1] !== titleId) return;
       if (e.key === 'Escape') {
-        e.stopPropagation();
         props.onClose();
+      } else if (e.key === 'Tab') {
+        // The keyboard stays inside the dialog: from its last control Tab goes back to the first.
+        const items = [...sheet.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+        const first = items[0] ?? sheet;
+        const last = items[items.length - 1] ?? sheet;
+        const active = document.activeElement;
+        const outside = !sheet.contains(active);
+        if (e.shiftKey ? outside || active === first || active === sheet : outside || active === last) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -107,15 +123,17 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
   });
   useEffect(() => {
     // Keep the page behind from scrolling, and give keyboard users a starting point inside.
+    openSheets.push(titleId);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const restore = document.activeElement as HTMLElement | null;
     if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     return () => {
+      openSheets.splice(openSheets.indexOf(titleId), 1);
       document.body.style.overflow = previous;
       restore?.focus?.();
     };
-  }, []);
+  }, [titleId]);
   return (
     <div className="sheet-backdrop" onClick={props.onClose}>
       <div
@@ -180,10 +198,11 @@ export function ConfirmHost() {
     <Sheet title={request.title} onClose={() => answer(false)} dialog>
       {request.message && <p>{request.message}</p>}
       <div className="row" style={{ marginTop: 14 }}>
-        <button className="btn grow" onClick={() => answer(false)}>
+        {/* Enter must never destroy something by accident: a dangerous question starts on Cancel. */}
+        <button className="btn grow" autoFocus={Boolean(request.danger)} onClick={() => answer(false)}>
           {request.cancelLabel ?? 'Cancel'}
         </button>
-        <button className={`btn grow ${request.danger ? 'btn-danger' : 'btn-primary'}`} autoFocus onClick={() => answer(true)}>
+        <button className={`btn grow ${request.danger ? 'btn-danger' : 'btn-primary'}`} autoFocus={!request.danger} onClick={() => answer(true)}>
           {request.confirmLabel ?? 'Confirm'}
         </button>
       </div>

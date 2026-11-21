@@ -85,7 +85,7 @@ export function NewApplicationPage() {
     <>
       <TopBar title="New application" back="/" width="narrow" />
       <main className="page narrow">
-        <h3>The job</h3>
+        <h2 className="section-label">The job</h2>
         <TextInput
           label="Job posting link"
           type="url"
@@ -120,7 +120,7 @@ export function NewApplicationPage() {
         {showPaste && !posting && <TextArea label="Job text" value={pastedText} onChange={setPastedText} rows={6} placeholder="Paste the full job description here" />}
         <TextInput label="Role title" value={title} onChange={setTitle} />
 
-        <h3>The company</h3>
+        <h2 className="section-label">The company</h2>
         <label className="field">
           <span className="field-label">Company name</span>
           <input list="company-names" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />

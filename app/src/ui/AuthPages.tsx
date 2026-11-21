@@ -329,11 +329,11 @@ export function SignInPage() {
           Sign in
         </button>
       </form>
-      <p className="small" style={{ marginTop: 16, display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+      <p className="small link-row">
         <Link to="/forgot">Forgot your password?</Link>
         <Link to="/signup">Create an account</Link>
       </p>
-      <p className="small muted" style={{ marginTop: 6 }}>
+      <p className="small muted link-row">
         <Link to="/welcome">Back</Link>
       </p>
       {dialog}
@@ -569,7 +569,7 @@ export function ForgotPasswordPage() {
           </p>
         </form>
       )}
-      <p className="small" style={{ marginTop: 16 }}>
+      <p className="small link-row">
         <Link to="/signin">Back to sign in</Link>
       </p>
     </AuthLayout>
@@ -637,29 +637,29 @@ export function PrivacyPage() {
         <h1>What Applycator stores, and where</h1>
         <p className="auth-lead">The short version: your data is yours. It is kept to run the app for you, and for nothing else.</p>
 
-        <h3>On your device</h3>
+        <h2 className="section-label">On your device</h2>
         <p>Everything you enter is stored on the device first, so the app works without a connection. Without an account, it never leaves that device.</p>
 
-        <h3>With an account</h3>
+        <h2 className="section-label">With an account</h2>
         <p>
           A copy of your applications, vault entries, documents, drafts and settings is kept on the server so that your devices stay in step. It is encrypted where it is stored. The server also keeps what an account needs: your
           email address and name, a one-way hash of your password (never the password), and, if you use it, the identifier of your Google account.
         </p>
         <p>For your security the server records sign-ins and account changes (time, IP address, browser). You can see this record under Account. It is deleted after 180 days.</p>
 
-        <h3>What never reaches the server</h3>
+        <h2 className="section-label">What never reaches the server</h2>
         <p>Keys for AI providers stay on the device where you typed them. When you use an AI feature, the text it needs goes straight from your device to the provider you chose, under your own key.</p>
 
-        <h3>What is not done</h3>
+        <h2 className="section-label">What is not done</h2>
         <p>No advertising, no analytics, no tracking, no selling or sharing of your data. Emails are plain text with no tracking.</p>
 
-        <h3>Your choices</h3>
+        <h2 className="section-label">Your choices</h2>
         <p>
           Under Account you can download everything the server holds about you, sign out any device, and delete your account. Deleting it erases your data from the server at once. Sign-ups that are never confirmed are removed
           after 7 days.
         </p>
 
-        <h3>Terms</h3>
+        <h2 className="section-label">Terms</h2>
         <p>Use Applycator for your own job search. Do not try to access other people’s accounts or disrupt the service. The service is provided as it is, without a guarantee that it is always available: keep your own copies of documents that matter.</p>
         <p className="small muted">Draft for testing. Before this is offered to the public, have these texts reviewed and name the operator and a contact address here.</p>
 

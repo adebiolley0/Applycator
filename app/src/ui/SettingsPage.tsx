@@ -79,7 +79,7 @@ export function SettingsPage() {
           </Link>
         </div>
 
-        <h3>About you</h3>
+        <h2 className="section-label">About you</h2>
         <p className="small muted">Used in emails and at the top of exported letters.</p>
         <SavedInput label="Full name" value={settings.profile.name} onSave={(name) => profile({ name })} autoComplete="name" />
         <SavedInput label="Email" type="email" value={settings.profile.email} onSave={(email) => profile({ email })} autoComplete="email" />
@@ -87,7 +87,7 @@ export function SettingsPage() {
         <SavedInput label="City / address" value={settings.profile.address} onSave={(address) => profile({ address })} />
         <SavedInput label="Links (LinkedIn, GitHub, website)" value={settings.profile.links} onSave={(links) => profile({ links })} />
 
-        <h3>Reminders</h3>
+        <h2 className="section-label">Reminders</h2>
         <SavedInput
           label="Follow up after (days since applying, comma-separated)"
           value={settings.followUpDays.join(', ')}
@@ -110,7 +110,7 @@ export function SettingsPage() {
 
         <AiSettingsSection settings={settings} save={save} />
 
-        <h3>Email templates</h3>
+        <h2 className="section-label">Email templates</h2>
         <p className="muted small">Placeholders: {'{{role}} {{company}} {{applied_date}} {{my_name}} {{contact_name}} {{contact_first_name}}'}</p>
         <div className="group">
           {settings.templates.map((t) => (
@@ -142,7 +142,7 @@ export function SettingsPage() {
 
         {session.status === 'guest' && (
           <>
-            <h3>This device</h3>
+            <h2 className="section-label">This device</h2>
             <p className="small muted">Your data is stored only here. There is no copy: clearing the app’s data or uninstalling it deletes everything.</p>
             <button
               className="btn btn-danger btn-block"

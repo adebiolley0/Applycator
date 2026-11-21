@@ -19,6 +19,8 @@
   --ink-3: #6a6458;
   --rule: #ddd6c6;
   --rule-strong: #c7bfab;
+  /* The outline of something you type or tick: 3:1 against every ground, so its extent is visible. */
+  --field: #857e6b;
   --mark: #ffd84a;
   --on-mark: #1b1915;
   --on-ink: #fffdf8;
@@ -68,6 +70,7 @@
     --ink-3: #9c9688;
     --rule: #35312b;
     --rule-strong: #4b463e;
+    --field: #7f786a;
     --mark: #f2c83a;
     --on-mark: #1b1915;
     --on-ink: #141311;
@@ -135,8 +138,10 @@ h1 {
 h2 {
   font-size: 1.0625rem;
 }
-/* Section label: small capitals with a rule running to the edge. */
-h3 {
+/* Section label: small capitals with a rule running to the edge. It is an h2 directly under a
+   screen's title and an h3 under another heading, so the outline never skips a level. */
+h3,
+.section-label {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -147,13 +152,15 @@ h3 {
   text-transform: uppercase;
   color: var(--ink-3);
 }
-h3::after {
+h3::after,
+.section-label::after {
   content: '';
   flex: 1;
   height: 1px;
   background: var(--rule);
 }
 main.page > h3:first-child,
+main.page > .section-label:first-child,
 .sheet-body > h3:first-child,
 .sheet-body > form > h3:first-child {
   margin-top: 4px;
@@ -510,6 +517,18 @@ svg {
 .link-btn:hover {
   text-decoration-color: currentColor;
 }
+/* Links that stand on their own line, outside running text: tall enough to touch. */
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 4px 0 0;
+}
+.link-row a {
+  min-width: 44px;
+  padding: 12px 0;
+}
 
 /* ------------------------------------------------------------------------------------------ */
 /* Layout helpers                                                                              */
@@ -716,7 +735,7 @@ textarea {
   min-height: 44px;
   padding: 10px 12px;
   border-radius: var(--radius-control);
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--field);
   background: var(--sheet);
   /* 16px keeps iOS from zooming the page when a field is focused. */
   font-size: 1rem;
@@ -727,7 +746,8 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: color-mix(in srgb, var(--ink-3) 75%, transparent);
+  color: var(--ink-3);
+  opacity: 1;
 }
 textarea {
   resize: none;
@@ -782,7 +802,7 @@ input[type='checkbox'] {
   padding: 0;
   margin: 1px 0 0;
   border-radius: 6px;
-  border: 1.5px solid var(--rule-strong);
+  border: 1.5px solid var(--field);
   background: var(--sheet) center / 14px no-repeat;
   cursor: pointer;
 }
@@ -814,7 +834,7 @@ input[type='checkbox']:checked {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 9px 0;
+  padding: 10px 0;
 }
 .check-row .done {
   text-decoration: line-through;
@@ -908,7 +928,7 @@ label.check-row {
 .segmented .tab[aria-selected='true'] {
   background: var(--sheet);
   box-shadow:
-    0 0 0 1px var(--rule),
+    0 0 0 1px var(--field),
     0 1px 2px rgba(27, 25, 21, 0.08);
 }
 .segmented .tab[aria-selected='true']::after {
@@ -1463,12 +1483,13 @@ label.check-row {
 .stage-track {
   display: flex;
   gap: 3px;
-  margin: 2px 0 14px;
+  margin: -6px 0 6px;
 }
 .stage-step {
   flex: 1;
   min-width: 0;
-  padding: 0;
+  /* The padding is touch area: a step is 44px to the finger while the bar stays slim. */
+  padding: 8px 0;
   border: 0;
   background: none;
   text-align: left;
@@ -1544,13 +1565,16 @@ label.check-row {
   margin-top: 10px;
   align-items: center;
 }
-.req-controls select {
+.req-controls select,
+.select-compact {
   width: auto;
-  max-width: 170px;
   min-height: 36px;
   padding: 4px 32px 4px 10px;
   font-size: 0.875rem;
   background-position: right 9px center;
+}
+.req-controls select {
+  max-width: 170px;
 }
 .seg {
   display: inline-flex;
@@ -1606,6 +1630,7 @@ label.check-row {
   padding-right: 9px;
 }
 .pill button {
+  flex: none;
   display: grid;
   place-items: center;
   width: 22px;
@@ -2303,5 +2328,72 @@ label.check-row {
 @media (min-width: 960px) {
   .home-grid.is-board .home-rail {
     margin-bottom: 20px;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Touch                                                                                       */
+/* ------------------------------------------------------------------------------------------ */
+/* The space between underline tabs belongs to them, so a short label ("All") is easy to hit. */
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+}
+/* In a switch, a choice is as tall as its track. */
+.segmented .tab::before {
+  inset: -3px 0;
+}
+
+/*
+ * On touch screens every control is at least 44px to the finger. Compact controls grow to that
+ * size; the few that sit inside a line of text or a tag keep their look and get a larger touch area.
+ */
+@media (pointer: coarse) {
+  .btn-small {
+    min-height: 44px;
+  }
+  .icon-btn.small {
+    width: 44px;
+    height: 44px;
+  }
+  .segmented .tab {
+    min-height: 38px;
+  }
+  .req-controls select,
+  .select-compact {
+    min-height: 44px;
+  }
+  .seg button {
+    position: relative;
+    min-height: 40px;
+  }
+  .seg button::after {
+    content: '';
+    position: absolute;
+    inset: -2px 0;
+  }
+  .pill button,
+  .link-btn,
+  input[type='checkbox']:not(label *) {
+    position: relative;
+  }
+  .pill button::after,
+  input[type='checkbox']:not(label *)::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+  .link-btn::after {
+    content: '';
+    position: absolute;
+    inset: -12px 0;
+  }
+  /* The company name under an application's title. */
+  .facts a {
+    position: relative;
+    z-index: 1;
+    padding: 11px 0;
+    margin: -11px 0;
   }
 }

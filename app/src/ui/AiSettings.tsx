@@ -38,7 +38,7 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
 
   return (
     <>
-      <h3>AI assistant</h3>
+      <h2 className="section-label">AI assistant</h2>
       <label className="check-row">
         <input type="checkbox" checked={ai.enabled} onChange={(e) => setAi({ enabled: e.target.checked })} />
         <span>Use AI features</span>

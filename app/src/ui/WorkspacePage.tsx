@@ -112,7 +112,7 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
         }
       />
       <div className="ws-main">
-        <div className="ws-editor">
+        <main className="ws-editor">
           {item.kind === 'question' && <div className="ws-question">{item.label}</div>}
           {item.status === 'submitted' && (
             <Notice tone="info">
@@ -129,12 +129,12 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
             onSelect={(e) => (caret.current = e.currentTarget.selectionStart)}
             onBlur={(e) => (caret.current = e.currentTarget.selectionStart)}
           />
-        </div>
+        </main>
         <aside className="ws-side" aria-label="Context">
           {context}
         </aside>
       </div>
-      <div className="ws-bar">
+      <section className="ws-bar" aria-label="Writing tools">
         <span className={`counter${counterClass(chars, item.charLimit)}`} aria-label="Characters">
           {chars}
           {item.charLimit ? ` / ${item.charLimit}` : ''} chars
@@ -171,7 +171,7 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
           <Ellipsis {...ICON_SMALL} aria-hidden />
           More
         </button>
-      </div>
+      </section>
 
       {sheet === 'context' && (
         <Sheet title="Context" onClose={() => setSheet(undefined)}>

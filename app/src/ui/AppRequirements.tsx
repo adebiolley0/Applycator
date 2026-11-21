@@ -206,7 +206,7 @@ export function RequirementsTab({ app }: { app: Application }) {
         ))}
       </div>
 
-      <h3>Add a requirement</h3>
+      <h2 className="section-label">Add a requirement</h2>
       <input value={newText} placeholder="e.g. 3+ years of Python" aria-label="New requirement" onChange={(e) => setNewText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
       <div className="row" style={{ marginTop: 8 }}>
         <select className="grow" value={newKind} aria-label="Type of new requirement" onChange={(e) => setNewKind(e.target.value as RequirementKind)}>

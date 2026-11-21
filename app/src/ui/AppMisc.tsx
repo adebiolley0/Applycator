@@ -251,7 +251,7 @@ export function ResourcesTab({ app }: { app: Application }) {
           ))}
         </div>
       )}
-      <h3>Add a link</h3>
+      <h2 className="section-label">Add a link</h2>
       <TextInput label="Link" type="url" value={url} onChange={setUrl} placeholder="https://…" />
       <TextInput label="Label (optional)" value={label} onChange={setLabel} />
       <div className="row-wrap">

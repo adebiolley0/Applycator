@@ -94,7 +94,7 @@ export function SubmitTab({ app }: { app: Application }) {
                   </Link>
                 )}
                 <select
-                  style={{ width: 'auto', minHeight: 36, padding: '4px 32px 4px 10px', fontSize: '0.875rem', backgroundPosition: 'right 9px center' }}
+                  className="select-compact"
                   aria-label={`Status of ${item.label}`}
                   value={item.status}
                   onChange={(e) => setStatus(item, e.target.value as SubmitStatus)}

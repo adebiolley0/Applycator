@@ -30,7 +30,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   app:
-    name: App (unit tests, sync against the real backend, browser run)
+    name: App (unit tests, sync against the real backend, browser runs, accessibility)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +55,7 @@ jobs:
         run: |
           npm install --global playwright
           playwright install --with-deps chromium
-      - name: End-to-end (local use, then accounts and sync on two devices)
+      - name: End-to-end (local use, accounts and sync on two devices, accessibility audit)
         working-directory: app
         run: |
           export NODE_PATH="$(npm root --global)"
