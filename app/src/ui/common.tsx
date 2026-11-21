@@ -129,7 +129,8 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
     const restore = document.activeElement as HTMLElement | null;
     if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     return () => {
-      openSheets.splice(openSheets.indexOf(titleId), 1);
+      const at = openSheets.indexOf(titleId);
+      if (at >= 0) openSheets.splice(at, 1);
       document.body.style.overflow = previous;
       restore?.focus?.();
     };
