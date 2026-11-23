@@ -9,8 +9,24 @@ import { fillTemplate } from '../core/templates';
 import { copyText, letterAsDocx, letterAsPdf, letterAsText, letterFileName, saveOrShare, shareText, type LetterData } from '../core/export';
 import { Check, Copy, CornerDownRight, Ellipsis, History, LoaderCircle, PanelRight, Save, Search } from 'lucide-react';
 import { Empty, Field, ICON_SMALL, Notice, SearchInput, Sheet, Tabs, TextArea, TextInput, TopBar, confirmDialog, toast, useSettings } from './common';
+import { t, type MessageKey } from '../i18n';
 
 type ContextTab = 'requirements' | 'vault' | 'answers' | 'past' | 'posting';
+
+const CONTEXT_TABS: { id: ContextTab; label: MessageKey }[] = [
+  { id: 'requirements', label: 'workspace.tabRequirements' },
+  { id: 'vault', label: 'workspace.tabVault' },
+  { id: 'answers', label: 'workspace.tabAnswers' },
+  { id: 'past', label: 'workspace.tabPast' },
+  { id: 'posting', label: 'workspace.tabPosting' },
+];
+
+const STRENGTH: Record<string, MessageKey> = { strong: 'workspace.strengthStrong', weak: 'workspace.strengthWeak', gap: 'workspace.strengthGap' };
+
+function counterText(value: number, limit: number | undefined, unit: 'char' | 'word') {
+  if (limit) return t(unit === 'char' ? 'workspace.charCountLimit' : 'workspace.wordCountLimit', { value, count: limit });
+  return t(unit === 'char' ? 'workspace.charCount' : 'workspace.wordCount', { count: value });
+}
 
 function counterClass(value: number, limit?: number) {
   if (!limit) return '';
@@ -23,7 +39,7 @@ export function WorkspacePage() {
   const item = useLiveQuery(() => db.submitItems.get(itemId), [itemId]);
   const app = useLiveQuery(() => db.applications.get(id), [id]);
   const company = useLiveQuery(() => (app ? db.companies.get(app.companyId) : undefined), [app?.companyId]);
-  if (!item || !app) return <TopBar title="Writing" back />;
+  if (!item || !app) return <TopBar title={t('workspace.title')} back />;
   return <Workspace key={item.id} item={item} app={app} company={company} />;
 }
 
@@ -47,8 +63,8 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
       return;
     }
     setSaved(false);
-    const t = setTimeout(() => void persist(text), 500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void persist(text), 500);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
   useEffect(() => {
@@ -88,7 +104,7 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
     setText(before + pad + snippet + text.slice(at));
     caret.current = at + pad.length + snippet.length;
     setSheet(undefined);
-    toast('Inserted');
+    toast(t('workspace.inserted'));
   }
 
   const chars = text.length;
@@ -107,7 +123,7 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
         actions={
           <span className="save-state" role="status">
             {saved ? <Check {...ICON_SMALL} aria-hidden /> : <LoaderCircle {...ICON_SMALL} className="spin" aria-hidden />}
-            {saved ? 'Saved' : 'Saving…'}
+            {saved ? t('workspace.saved') : t('workspace.saving')}
           </span>
         }
       />
@@ -115,66 +131,62 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
         <main className="ws-editor">
           {item.kind === 'question' && <div className="ws-question">{item.label}</div>}
           {item.status === 'submitted' && (
-            <Notice tone="info">
-              Submitted {fmtDate(item.submittedAt)}. The copy you sent is kept under Versions and will not change if you keep editing.
-            </Notice>
+            <Notice tone="info">{t('workspace.submittedNotice', { date: fmtDate(item.submittedAt) })}</Notice>
           )}
           <textarea
             ref={area}
             className="ws-text"
-            aria-label="Your text"
+            aria-label={t('workspace.textLabel')}
             value={text}
-            placeholder={item.kind === 'cover_letter' ? 'Dear hiring team,' : 'Write your answer…'}
+            placeholder={item.kind === 'cover_letter' ? t('workspace.coverLetterPlaceholder') : t('workspace.answerPlaceholder')}
             onChange={(e) => setText(e.target.value)}
             onSelect={(e) => (caret.current = e.currentTarget.selectionStart)}
             onBlur={(e) => (caret.current = e.currentTarget.selectionStart)}
           />
         </main>
-        <aside className="ws-side" aria-label="Context">
+        <aside className="ws-side" aria-label={t('workspace.context')}>
           {context}
         </aside>
       </div>
-      <section className="ws-bar" aria-label="Writing tools">
-        <span className={`counter${counterClass(chars, item.charLimit)}`} aria-label="Characters">
-          {chars}
-          {item.charLimit ? ` / ${item.charLimit}` : ''} chars
+      <section className="ws-bar" aria-label={t('workspace.writingTools')}>
+        <span className={`counter${counterClass(chars, item.charLimit)}`} aria-label={t('workspace.charactersLabel')}>
+          {counterText(chars, item.charLimit, 'char')}
         </span>
-        <span className={`counter${counterClass(words, item.wordLimit)}`} aria-label="Words">
-          {words}
-          {item.wordLimit ? ` / ${item.wordLimit}` : ''} words
+        <span className={`counter${counterClass(words, item.wordLimit)}`} aria-label={t('workspace.wordsLabel')}>
+          {counterText(words, item.wordLimit, 'word')}
         </span>
         <span className="spacer" />
         <button className="btn btn-small ws-context-btn" onClick={() => setSheet('context')}>
           <PanelRight {...ICON_SMALL} aria-hidden />
-          Context
+          {t('workspace.context')}
         </button>
         <button className="btn btn-small" onClick={() => setSheet('save')} disabled={!text.trim()}>
           <Save {...ICON_SMALL} aria-hidden />
-          Save version
+          {t('workspace.saveVersion')}
         </button>
         <button className="btn btn-small" onClick={() => setSheet('versions')}>
           <History {...ICON_SMALL} aria-hidden />
-          Versions{versions.length ? ` (${versions.length})` : ''}
+          {versions.length ? t('workspace.versionsCount', { count: versions.length }) : t('workspace.versions')}
         </button>
         <button
           className="btn btn-small"
           disabled={!text}
           onClick={async () => {
             await copyText(text);
-            toast('Copied to clipboard');
+            toast(t('workspace.copiedToClipboard'));
           }}
         >
           <Copy {...ICON_SMALL} aria-hidden />
-          Copy
+          {t('workspace.copy')}
         </button>
         <button className="btn btn-small" onClick={() => setSheet('more')}>
           <Ellipsis {...ICON_SMALL} aria-hidden />
-          More
+          {t('workspace.more')}
         </button>
       </section>
 
       {sheet === 'context' && (
-        <Sheet title="Context" onClose={() => setSheet(undefined)}>
+        <Sheet title={t('workspace.context')} onClose={() => setSheet(undefined)}>
           {context}
         </Sheet>
       )}
@@ -186,7 +198,7 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
           onRestore={(content) => {
             setText(content);
             setSheet(undefined);
-            toast('Version restored');
+            toast(t('workspace.versionRestored'));
           }}
           onClose={() => setSheet(undefined)}
         />
@@ -202,9 +214,9 @@ function SaveVersionSheet(props: { item: SubmitItem; text: string; count: number
   const [name, setName] = useState(`v${props.count + 1}`);
   const [note, setNote] = useState('');
   return (
-    <Sheet title="Save a version" onClose={props.onClose}>
-      <TextInput label="Name" value={name} onChange={setName} placeholder="e.g. v2, shorter" autoFocus />
-      <TextArea label="Note (optional)" value={note} onChange={setNote} placeholder="What changed, or feedback you received" rows={2} />
+    <Sheet title={t('workspace.saveVersionTitle')} onClose={props.onClose}>
+      <TextInput label={t('workspace.versionName')} value={name} onChange={setName} placeholder={t('workspace.versionNamePlaceholder')} autoFocus />
+      <TextArea label={t('workspace.versionNote')} value={note} onChange={setNote} placeholder={t('workspace.versionNotePlaceholder')} rows={2} />
       <button
         className="btn btn-primary btn-block"
         onClick={async () => {
@@ -218,11 +230,11 @@ function SaveVersionSheet(props: { item: SubmitItem; text: string; count: number
             locked: false,
             createdAt: nowIso(),
           });
-          toast('Version saved');
+          toast(t('workspace.versionSaved'));
           props.onClose();
         }}
       >
-        Save version
+        {t('workspace.saveVersion')}
       </button>
     </Sheet>
   );
@@ -235,15 +247,15 @@ function VersionsSheet(props: { versions: DraftVersion[]; current: string; onRes
   const [comparing, setComparing] = useState(false);
   const contentOf = (id: string) => (id === 'current' ? props.current : sorted.find((v) => v.id === id)?.content ?? '');
   const parts = useMemo(() => (comparing ? diffWords(contentOf(from), contentOf(to)) : []), [comparing, from, to, props.current, props.versions]);
-  const options = [{ id: 'current', label: 'Current draft' }, ...sorted.map((v) => ({ id: v.id, label: `${v.name} (${fmtDate(v.createdAt)})` }))];
+  const options = [{ id: 'current', label: t('workspace.currentDraft') }, ...sorted.map((v) => ({ id: v.id, label: `${v.name} (${fmtDate(v.createdAt)})` }))];
 
   return (
-    <Sheet title="Versions" onClose={props.onClose} wide>
-      {sorted.length === 0 && <Empty title="No saved versions">Use “Save version” to keep a copy before a big rewrite. You can restore or compare versions later.</Empty>}
+    <Sheet title={t('workspace.versions')} onClose={props.onClose} wide>
+      {sorted.length === 0 && <Empty title={t('workspace.noVersionsTitle')}>{t('workspace.noVersionsBody')}</Empty>}
       {sorted.length > 0 && (
         <>
           <div className="grid-2">
-            <Field label="Compare">
+            <Field label={t('workspace.compare')}>
               <select value={from} onChange={(e) => setFrom(e.target.value)}>
                 {options.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -252,7 +264,7 @@ function VersionsSheet(props: { versions: DraftVersion[]; current: string; onRes
                 ))}
               </select>
             </Field>
-            <Field label="With">
+            <Field label={t('workspace.compareWith')}>
               <select value={to} onChange={(e) => setTo(e.target.value)}>
                 {options.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -263,52 +275,52 @@ function VersionsSheet(props: { versions: DraftVersion[]; current: string; onRes
             </Field>
           </div>
           <button className="btn btn-block" onClick={() => setComparing((v) => !v)}>
-            {comparing ? 'Hide comparison' : 'Show differences'}
+            {comparing ? t('workspace.hideComparison') : t('workspace.showDifferences')}
           </button>
           {comparing && (
-            <div className="diff" style={{ marginTop: 10 }} aria-label="Differences">
-              {parts.length === 1 && !parts[0].added && !parts[0].removed && <p className="muted small">These two are identical.</p>}
+            <div className="diff" style={{ marginTop: 10 }} aria-label={t('workspace.differences')}>
+              {parts.length === 1 && !parts[0].added && !parts[0].removed && <p className="muted small">{t('workspace.identical')}</p>}
               {parts.map((p, i) => (p.added ? <ins key={i}>{p.value}</ins> : p.removed ? <del key={i}>{p.value}</del> : <span key={i}>{p.value}</span>))}
             </div>
           )}
-          <h3>Saved versions</h3>
+          <h3>{t('workspace.savedVersions')}</h3>
           <div className="list">
             {sorted.map((v) => (
               <div key={v.id} className="card">
                 <div className="spread">
                   <span className="card-title">{v.name}</span>
-                  {v.locked && <span className="badge badge-good">Sent copy</span>}
+                  {v.locked && <span className="badge badge-good">{t('workspace.sentCopy')}</span>}
                 </div>
                 <div className="card-meta">
-                  {fmtDate(v.createdAt, true)} · {v.content.length} characters, {countWords(v.content)} words
+                  {t('workspace.versionMeta', { date: fmtDate(v.createdAt, true), characters: t('workspace.characters', { count: v.content.length }), words: t('workspace.words', { count: countWords(v.content) }) })}
                 </div>
                 {v.note && <p className="small pre" style={{ marginTop: 6 }}>{v.note}</p>}
                 <div className="row-wrap" style={{ marginTop: 8 }}>
                   <button
                     className="btn btn-small"
                     onClick={async () => {
-                      if (await confirmDialog({ title: `Restore “${v.name}”?`, message: 'It replaces your current draft. Save the draft as a version first if you want to keep it.', confirmLabel: 'Restore' })) props.onRestore(v.content);
+                      if (await confirmDialog({ title: t('workspace.restoreTitle', { name: v.name }), message: t('workspace.restoreMessage'), confirmLabel: t('workspace.restore') })) props.onRestore(v.content);
                     }}
                   >
-                    Restore
+                    {t('workspace.restore')}
                   </button>
                   <button
                     className="btn btn-small"
                     onClick={async () => {
                       await copyText(v.content);
-                      toast('Copied');
+                      toast(t('workspace.copied'));
                     }}
                   >
-                    Copy
+                    {t('workspace.copy')}
                   </button>
                   {!v.locked && (
                     <button
                       className="btn btn-small btn-quiet"
                       onClick={async () => {
-                        if (await confirmDialog({ title: `Delete version “${v.name}”?`, confirmLabel: 'Delete', danger: true })) await db.versions.delete(v.id);
+                        if (await confirmDialog({ title: t('workspace.deleteVersionTitle', { name: v.name }), confirmLabel: t('workspace.delete'), danger: true })) await db.versions.delete(v.id);
                       }}
                     >
-                      Delete
+                      {t('workspace.delete')}
                     </button>
                   )}
                 </div>
@@ -330,7 +342,7 @@ function MoreSheet(props: { item: SubmitItem; text: string; letter: LetterData; 
     await props.persist();
     if (status === 'submitted') {
       await submitItem({ ...item, content: text });
-      toast('Marked as submitted. A copy of what you sent was saved.');
+      toast(t('workspace.submittedToast'));
     } else {
       await db.submitItems.update(item.id, { status, submittedAt: undefined });
     }
@@ -346,13 +358,13 @@ function MoreSheet(props: { item: SubmitItem; text: string; letter: LetterData; 
             : new Blob([letterAsText(letter)], { type: 'text/plain' });
       await saveOrShare(letterFileName(letter, kind), blob);
     } catch (e) {
-      toast(`Export failed: ${e instanceof Error ? e.message : e}`);
+      toast(t('workspace.exportFailed', { error: e instanceof Error ? e.message : String(e) }));
     }
   }
 
   return (
-    <Sheet title="More" onClose={props.onClose}>
-      <Field label="Status">
+    <Sheet title={t('workspace.more')} onClose={props.onClose}>
+      <Field label={t('workspace.status')}>
         <select value={item.status} onChange={(e) => setStatus(e.target.value as SubmitStatus)}>
           {SUBMIT_STATUSES.map((s) => (
             <option key={s.id} value={s.id}>
@@ -362,22 +374,22 @@ function MoreSheet(props: { item: SubmitItem; text: string; letter: LetterData; 
         </select>
       </Field>
       <div className="grid-2">
-        <TextInput label="Character limit" type="number" value={charLimit} onChange={(v) => { setCharLimit(v); void db.submitItems.update(item.id, { charLimit: Number(v) || undefined }); }} placeholder="none" />
-        <TextInput label="Word limit" type="number" value={wordLimit} onChange={(v) => { setWordLimit(v); void db.submitItems.update(item.id, { wordLimit: Number(v) || undefined }); }} placeholder="none" />
+        <TextInput label={t('workspace.charLimit')} type="number" value={charLimit} onChange={(v) => { setCharLimit(v); void db.submitItems.update(item.id, { charLimit: Number(v) || undefined }); }} placeholder={t('workspace.noLimit')} />
+        <TextInput label={t('workspace.wordLimit')} type="number" value={wordLimit} onChange={(v) => { setWordLimit(v); void db.submitItems.update(item.id, { wordLimit: Number(v) || undefined }); }} placeholder={t('workspace.noLimit')} />
       </div>
-      <h3>Reuse</h3>
+      <h3>{t('workspace.reuse')}</h3>
       <button
         className="btn btn-block"
         disabled={!text.trim()}
         onClick={async () => {
           const now = nowIso();
           await db.answers.add({ id: uid(), question: item.label, content: text, tags: [], createdAt: now, updatedAt: now });
-          toast('Saved to your answer bank');
+          toast(t('workspace.savedToAnswerBank'));
         }}
       >
-        Save to answer bank
+        {t('workspace.saveToAnswerBank')}
       </button>
-      <h3>Get the text out</h3>
+      <h3>{t('workspace.getTextOut')}</h3>
       <div className="row-wrap">
         <button
           className="btn"
@@ -385,29 +397,29 @@ function MoreSheet(props: { item: SubmitItem; text: string; letter: LetterData; 
           onClick={async () => {
             if (!(await shareText(item.label, text))) {
               await copyText(text);
-              toast('Sharing is not available here, so the text was copied instead');
+              toast(t('workspace.shareFallback'));
             }
           }}
         >
-          Share text
+          {t('workspace.shareText')}
         </button>
         {item.kind === 'cover_letter' && (
           <>
             <button className="btn" disabled={!text.trim()} onClick={() => exportAs('pdf')}>
-              Export PDF
+              {t('workspace.exportPdf')}
             </button>
             <button className="btn" disabled={!text.trim()} onClick={() => exportAs('docx')}>
-              Export Word
+              {t('workspace.exportWord')}
             </button>
             <button className="btn" disabled={!text.trim()} onClick={() => exportAs('txt')}>
-              Export text file
+              {t('workspace.exportText')}
             </button>
           </>
         )}
       </div>
       {item.kind === 'cover_letter' && !letter.profile.name && (
         <p className="muted small" style={{ marginTop: 8 }}>
-          Add your name and contact details in Settings to have them at the top of the exported letter.
+          {t('workspace.letterProfileHint')}
         </p>
       )}
     </Sheet>
@@ -444,38 +456,32 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
   return (
     <div>
       <Tabs
-        ariaLabel="Context"
+        ariaLabel={t('workspace.context')}
         value={tab}
-        onChange={(t) => {
-          setTab(t);
+        onChange={(next) => {
+          setTab(next);
           setQ('');
         }}
-        options={[
-          { id: 'requirements', label: 'Requirements' },
-          { id: 'vault', label: 'Vault' },
-          { id: 'answers', label: 'Answer bank' },
-          { id: 'past', label: 'Past answers' },
-          { id: 'posting', label: 'Posting' },
-        ]}
+        options={CONTEXT_TABS.map((o) => ({ id: o.id, label: t(o.label) }))}
       />
       <div style={{ height: 14 }} />
       {tab !== 'requirements' && tab !== 'posting' && (
         <div style={{ marginBottom: 10 }}>
-          <SearchInput value={q} onChange={setQ} placeholder="Search" ariaLabel="Search context" icon={<Search {...ICON_SMALL} aria-hidden />} />
+          <SearchInput value={q} onChange={setQ} placeholder={t('workspace.search')} ariaLabel={t('workspace.searchContext')} icon={<Search {...ICON_SMALL} aria-hidden />} />
         </div>
       )}
 
       {tab === 'requirements' && (
         <div className="list">
-          {reqs.filter((r) => r.kind === 'must' || r.kind === 'nice').length === 0 && <Empty title="No requirements classified yet" />}
+          {reqs.filter((r) => r.kind === 'must' || r.kind === 'nice').length === 0 && <Empty title={t('workspace.noRequirements')} />}
           {reqs
             .filter((r) => r.kind === 'must' || r.kind === 'nice')
             .map((r) => (
               <div key={r.id} className="card">
                 <div className="small">{r.text}</div>
                 <div className="row-wrap" style={{ marginTop: 4 }}>
-                  <span className="badge">{r.kind === 'must' ? 'Must' : 'Nice'}</span>
-                  {r.strength && <span className={`badge badge-${r.strength === 'strong' ? 'good' : r.strength === 'weak' ? 'warn' : 'bad'}`}>{r.strength}</span>}
+                  <span className="badge">{r.kind === 'must' ? t('workspace.must') : t('workspace.nice')}</span>
+                  {r.strength && <span className={`badge badge-${r.strength === 'strong' ? 'good' : r.strength === 'weak' ? 'warn' : 'bad'}`}>{STRENGTH[r.strength] ? t(STRENGTH[r.strength]) : r.strength}</span>}
                 </div>
                 {r.entryIds.map((id) => {
                   const e = entryById.get(id);
@@ -486,7 +492,7 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
                         {e.title}
                       </span>
                       <button className="btn btn-small" onClick={() => props.onInsert(entryText(e))}>
-                        Insert
+                        {t('workspace.insert')}
                       </button>
                     </div>
                   ) : null;
@@ -498,7 +504,7 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
 
       {tab === 'vault' && (
         <div className="list">
-          {entries.length === 0 && <Empty title="Your vault is empty" />}
+          {entries.length === 0 && <Empty title={t('workspace.vaultEmpty')} />}
           {entries
             .filter((e) => has(`${e.title} ${e.body} ${e.tags.join(' ')} ${Object.values(e.fields).join(' ')}`))
             .map((e) => (
@@ -507,7 +513,7 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
                 <div className="card-meta">{ENTRY_TYPES[e.type].label}</div>
                 {e.body && <p className="small pre" style={{ marginTop: 4 }}>{e.body.slice(0, 240)}{e.body.length > 240 ? '…' : ''}</p>}
                 <button className="btn btn-small" onClick={() => props.onInsert(entryText(e))}>
-                  Insert
+                  {t('workspace.insert')}
                 </button>
               </div>
             ))}
@@ -516,7 +522,7 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
 
       {tab === 'answers' && (
         <div className="list">
-          {answers.length === 0 && <Empty title="Your answer bank is empty">Save good answers from the “More” menu to reuse them later.</Empty>}
+          {answers.length === 0 && <Empty title={t('workspace.answerBankEmptyTitle')}>{t('workspace.answerBankEmptyBody')}</Empty>}
           {answers
             .filter((a) => has(`${a.question} ${a.content}`))
             .sort((a, b) => similar(b.question) - similar(a.question))
@@ -525,7 +531,7 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
                 <div className="card-title">{a.question}</div>
                 <p className="small pre" style={{ marginTop: 4 }}>{a.content.slice(0, 240)}{a.content.length > 240 ? '…' : ''}</p>
                 <button className="btn btn-small" onClick={() => props.onInsert(fillTemplate(a.content, props.placeholders))}>
-                  Insert
+                  {t('workspace.insert')}
                 </button>
               </div>
             ))}
@@ -534,7 +540,7 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
 
       {tab === 'past' && (
         <div className="list">
-          {past.length === 0 && <Empty title="No past answers yet">Answers you write in other applications show up here, most similar question first.</Empty>}
+          {past.length === 0 && <Empty title={t('workspace.noPastTitle')}>{t('workspace.noPastBody')}</Empty>}
           {past
             .filter((p) => has(`${p.label} ${p.content} ${p.appTitle}`))
             .sort((a, b) => similar(b.label) - similar(a.label))
@@ -544,14 +550,14 @@ function ContextPanel(props: { item: SubmitItem; app: Application; placeholders:
                 <div className="card-meta">{p.appTitle}</div>
                 <p className="small pre" style={{ marginTop: 4 }}>{p.content.slice(0, 240)}{p.content.length > 240 ? '…' : ''}</p>
                 <button className="btn btn-small" onClick={() => props.onInsert(p.content)}>
-                  Insert
+                  {t('workspace.insert')}
                 </button>
               </div>
             ))}
         </div>
       )}
 
-      {tab === 'posting' && (app.posting ? <div className="doc-text">{app.posting.text}</div> : <Empty title="No posting saved" />)}
+      {tab === 'posting' && (app.posting ? <div className="doc-text">{app.posting.text}</div> : <Empty title={t('workspace.noPosting')} />)}
     </div>
   );
 }

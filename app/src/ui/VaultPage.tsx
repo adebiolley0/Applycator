@@ -7,6 +7,7 @@ import { DOC_KINDS, ENTRY_TYPES, ENTRY_TYPE_ORDER, fmtDate, nowIso, uid } from '
 import { extractText } from '../core/pdf';
 import { copyText } from '../core/export';
 import { Archive, ChevronRight, FileText, FileUp, Inbox, LoaderCircle, MessageSquareQuote, Search } from 'lucide-react';
+import { t, getLocale } from '../i18n';
 import { AutoTextarea, Empty, Field, ICON, ICON_SMALL, SearchInput, Select, Sheet, Tabs, TextArea, TextInput, TopBar, confirmDialog, toast, useDraft, type PrimaryAction } from './common';
 
 type Tab = 'entries' | 'documents' | 'answers' | 'inbox';
@@ -36,25 +37,25 @@ export function VaultPage() {
   return (
     <>
       <TopBar
-        title="Vault"
+        title={t('vault.title')}
         home
         primary={action}
         actions={
-          <Link className="icon-btn only-narrow" to="/search" aria-label="Search">
+          <Link className="icon-btn only-narrow" to="/search" aria-label={t('vault.search')}>
             <Search {...ICON} />
           </Link>
         }
       />
       <main className="page has-dock">
         <Tabs
-          ariaLabel="Vault sections"
+          ariaLabel={t('vault.sections')}
           value={tab}
-          onChange={(t) => setParams({ tab: t }, { replace: true })}
+          onChange={(next) => setParams({ tab: next }, { replace: true })}
           options={[
-            { id: 'entries', label: 'Entries', count: entries.length },
-            { id: 'documents', label: 'Documents', count: documents.length },
-            { id: 'answers', label: 'Answer bank', count: answers.length },
-            { id: 'inbox', label: 'Inbox', count: inbox.length },
+            { id: 'entries', label: t('vault.tabEntries'), count: entries.length },
+            { id: 'documents', label: t('vault.tabDocuments'), count: documents.length },
+            { id: 'answers', label: t('vault.tabAnswers'), count: answers.length },
+            { id: 'inbox', label: t('vault.tabInbox'), count: inbox.length },
           ]}
         />
         <div style={{ height: 16 }} />
@@ -74,14 +75,14 @@ function useSectionAction(setAction: SetAction, label: string | undefined, run: 
   const latest = useRef(run);
   latest.current = run;
   useEffect(() => {
-    setAction(label ? { label, short: 'Add', onClick: () => latest.current() } : undefined);
+    setAction(label ? { label, short: t('vault.add'), onClick: () => latest.current() } : undefined);
     return () => setAction(undefined);
   }, [label, setAction]);
 }
 
 function entrySummary(e: VaultEntry): string {
   const f = e.fields;
-  const dates = [f.start, f.end || (f.start ? 'now' : '')].filter(Boolean).join(' – ') || f.date || '';
+  const dates = [f.start, f.end || (f.start ? t('vault.now') : '')].filter(Boolean).join(' – ') || f.date || '';
   return [f.company || f.school || f.issuer || f.venue || f.context || f.category, f.level || f.metric || f.value, dates].filter(Boolean).join(' · ');
 }
 
@@ -89,7 +90,7 @@ function EntriesTab({ entries, setAction }: { entries: VaultEntry[]; setAction: 
   const [editing, setEditing] = useState<VaultEntry>();
   const [choosing, setChoosing] = useState(false);
   const [q, setQ] = useState('');
-  useSectionAction(setAction, 'Add entry', () => setChoosing(true));
+  useSectionAction(setAction, t('vault.addEntry'), () => setChoosing(true));
   const needle = q.trim().toLowerCase();
   const shown = entries.filter(
     (e) => !needle || `${e.title} ${e.body} ${e.tags.join(' ')} ${Object.values(e.fields).join(' ')}`.toLowerCase().includes(needle),
@@ -100,17 +101,17 @@ function EntriesTab({ entries, setAction }: { entries: VaultEntry[]; setAction: 
       {entries.length === 0 ? (
         <Empty
           icon={Archive}
-          title="Your vault is empty"
+          title={t('vault.emptyTitle')}
           action={
             <button className="btn btn-primary" onClick={() => setChoosing(true)}>
-              Add your first entry
+              {t('vault.addFirstEntry')}
             </button>
           }
         >
-          Add your experience, accomplishments, skills and diplomas once, then reuse them in every application. Tip: upload your CV under Documents and create entries by selecting its text.
+          {t('vault.emptyBody')}
         </Empty>
       ) : (
-        <SearchInput value={q} onChange={setQ} placeholder="Search entries" ariaLabel="Search entries" icon={<Search {...ICON_SMALL} aria-hidden />} />
+        <SearchInput value={q} onChange={setQ} placeholder={t('vault.searchEntries')} ariaLabel={t('vault.searchEntries')} icon={<Search {...ICON_SMALL} aria-hidden />} />
       )}
       {ENTRY_TYPE_ORDER.map((type) => {
         const group = shown
@@ -127,7 +128,7 @@ function EntriesTab({ entries, setAction }: { entries: VaultEntry[]; setAction: 
                 <button key={e.id} className="group-row" onClick={() => setEditing(e)}>
                   <span className="grow">
                     <span className="card-title" style={{ display: 'block' }}>
-                      {e.title || 'Untitled'}
+                      {e.title || t('vault.untitled')}
                     </span>
                     {entrySummary(e) && (
                       <span className="card-meta" style={{ display: 'block' }}>
@@ -136,7 +137,7 @@ function EntriesTab({ entries, setAction }: { entries: VaultEntry[]; setAction: 
                     )}
                     {e.tags.length > 0 && (
                       <span className="card-meta" style={{ display: 'block' }}>
-                        {e.tags.map((t) => `#${t}`).join(' ')}
+                        {e.tags.map((tag) => `#${tag}`).join(' ')}
                       </span>
                     )}
                   </span>
@@ -163,7 +164,7 @@ function EntriesTab({ entries, setAction }: { entries: VaultEntry[]; setAction: 
 
 export function TypePicker(props: { onPick: (type: EntryType) => void; onClose: () => void }) {
   return (
-    <Sheet title="What do you want to add?" onClose={props.onClose}>
+    <Sheet title={t('vault.typePickerTitle')} onClose={props.onClose}>
       <div className="group">
         {ENTRY_TYPE_ORDER.map((type) => (
           <button key={type} className="group-row" onClick={() => props.onPick(type)}>
@@ -189,22 +190,22 @@ export function EntrySheet(props: { initial: VaultEntry; onClose: () => void; on
       title: e.title.trim(),
       tags: tags
         .split(',')
-        .map((t) => t.trim().replace(/^#/, ''))
+        .map((tag) => tag.trim().replace(/^#/, ''))
         .filter(Boolean),
       updatedAt: nowIso(),
     });
-    toast('Saved to your vault');
+    toast(t('vault.savedToVault'));
     props.onSaved?.();
     props.onClose();
   }
 
   return (
-    <Sheet title={exists ? def.label : `New ${def.label.toLowerCase()}`} onClose={props.onClose}>
+    <Sheet title={exists ? def.label : t('vault.newEntryTitle', { type: getLocale() === 'de' ? def.label : def.label.toLowerCase() })} onClose={props.onClose}>
       <Select
-        label="Type"
+        label={t('vault.type')}
         value={e.type}
         onChange={(type) => patch({ type })}
-        options={ENTRY_TYPE_ORDER.map((t) => ({ id: t, label: ENTRY_TYPES[t].label }))}
+        options={ENTRY_TYPE_ORDER.map((type) => ({ id: type, label: ENTRY_TYPES[type].label }))}
       />
       <TextInput label={def.titleLabel} value={e.title} onChange={(title) => patch({ title })} autoFocus={!exists} />
       {def.fields.map((f) =>
@@ -215,21 +216,21 @@ export function EntrySheet(props: { initial: VaultEntry; onClose: () => void; on
         ),
       )}
       <TextArea label={def.bodyLabel} value={e.body} onChange={(body) => patch({ body })} rows={4} />
-      <TextInput label="Tags (comma-separated)" value={tags} onChange={setTags} placeholder="python, leadership" />
+      <TextInput label={t('vault.tagsLabel')} value={tags} onChange={setTags} placeholder={t('vault.tagsPlaceholder')} />
       <div className="row">
         <button className="btn btn-primary grow" onClick={save} disabled={!e.title.trim()}>
-          Save
+          {t('vault.save')}
         </button>
         {exists && (
           <button
             className="btn btn-danger"
             onClick={async () => {
-              if (!(await confirmDialog({ title: 'Delete this entry?', message: 'It is removed from your vault and from the requirements it was linked to.', confirmLabel: 'Delete', danger: true }))) return;
+              if (!(await confirmDialog({ title: t('vault.deleteEntryTitle'), message: t('vault.deleteEntryMessage'), confirmLabel: t('vault.delete'), danger: true }))) return;
               await db.entries.delete(e.id);
               props.onClose();
             }}
           >
-            Delete
+            {t('vault.delete')}
           </button>
         )}
       </div>
@@ -241,7 +242,7 @@ function DocumentsTab({ documents, setAction }: { documents: VaultDocument[]; se
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const sorted = [...documents].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  useSectionAction(setAction, 'Add document', () => input.current?.click());
+  useSectionAction(setAction, t('vault.addDocument'), () => input.current?.click());
 
   async function upload(files: FileList | null) {
     setBusy(true);
@@ -251,7 +252,7 @@ function DocumentsTab({ documents, setAction }: { documents: VaultDocument[]; se
         try {
           text = await extractText(file);
         } catch {
-          toast(`Could not read the text of ${file.name}. The file is still saved.`);
+          toast(t('vault.readFailed', { name: file.name }));
         }
         const kind: DocKind = /cv|resume|résumé/i.test(file.name) ? 'cv' : /cover|letter|motivation/i.test(file.name) ? 'cover_letter' : 'other';
         await db.documents.add({ id: uid(), name: file.name, kind, mime: file.type, blob: file, text, createdAt: nowIso() });
@@ -266,12 +267,12 @@ function DocumentsTab({ documents, setAction }: { documents: VaultDocument[]; se
     <div>
       <button className="btn btn-block" onClick={() => input.current?.click()} disabled={busy}>
         {busy ? <LoaderCircle {...ICON_SMALL} className="spin" aria-hidden /> : <FileUp {...ICON_SMALL} aria-hidden />}
-        {busy ? 'Reading…' : 'Add documents (PDF or text)'}
+        {busy ? t('vault.reading') : t('vault.addDocuments')}
       </button>
       <input ref={input} type="file" multiple hidden accept=".pdf,.txt,.md,.tex,.doc,.docx,application/pdf,text/*" onChange={(e) => upload(e.target.files)} />
       {documents.length === 0 && (
-        <Empty icon={FileText} title="No documents yet">
-          Upload your CV as a PDF, past cover letters, diplomas and certificates. Originals are kept exactly as uploaded.
+        <Empty icon={FileText} title={t('vault.noDocumentsTitle')}>
+          {t('vault.noDocumentsBody')}
         </Empty>
       )}
       {sorted.length > 0 && (
@@ -284,7 +285,7 @@ function DocumentsTab({ documents, setAction }: { documents: VaultDocument[]; se
                   {d.name}
                 </span>
                 <span className="card-meta" style={{ display: 'block' }}>
-                  Added {fmtDate(d.createdAt)} · {d.text ? `${d.text.length.toLocaleString()} characters of text` : 'no readable text'}
+                  {t('vault.added', { date: fmtDate(d.createdAt) })} · {d.text ? t('vault.textCharacters', { count: d.text.length }) : t('vault.noReadableText')}
                 </span>
               </span>
               <span className="badge">{DOC_KINDS.find((k) => k.id === d.kind)?.label}</span>
@@ -305,31 +306,31 @@ function AnswersTab({ answers, setAction }: { answers: Answer[]; setAction: SetA
     .filter((a) => !needle || `${a.question} ${a.content} ${a.tags.join(' ')}`.toLowerCase().includes(needle))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const blank = (): Answer => ({ id: uid(), question: '', content: '', tags: [], createdAt: nowIso(), updatedAt: nowIso() });
-  useSectionAction(setAction, 'Add answer', () => setEditing(blank()));
+  useSectionAction(setAction, t('vault.addAnswer'), () => setEditing(blank()));
 
   return (
     <div>
       {answers.length === 0 ? (
         <Empty
           icon={MessageSquareQuote}
-          title="No saved answers yet"
+          title={t('vault.noAnswersTitle')}
           action={
             <button className="btn btn-primary" onClick={() => setEditing(blank())}>
-              Add an answer
+              {t('vault.addFirstAnswer')}
             </button>
           }
         >
-          Keep reusable answers to common questions here (“Why this company?”, “Describe a conflict…”). Use {'{{company}}'} and {'{{role}}'} as placeholders; they are filled in when you insert an answer.
+          {t('vault.noAnswersBody', { company: '{{company}}', role: '{{role}}' })}
         </Empty>
       ) : (
         <div style={{ marginBottom: 12 }}>
-          <SearchInput value={q} onChange={setQ} placeholder="Search answers" ariaLabel="Search answers" icon={<Search {...ICON_SMALL} aria-hidden />} />
+          <SearchInput value={q} onChange={setQ} placeholder={t('vault.searchAnswers')} ariaLabel={t('vault.searchAnswers')} icon={<Search {...ICON_SMALL} aria-hidden />} />
         </div>
       )}
       <div className="list">
         {shown.map((a) => (
           <button key={a.id} className="card" onClick={() => setEditing(a)}>
-            <div className="card-title">{a.question || 'Untitled'}</div>
+            <div className="card-title">{a.question || t('vault.untitled')}</div>
             <div className="card-meta">
               {a.content.slice(0, 120)}
               {a.content.length > 120 ? '…' : ''}
@@ -345,9 +346,9 @@ function AnswersTab({ answers, setAction }: { answers: Answer[]; setAction: SetA
 function AnswerSheet(props: { initial: Answer; isNew: boolean; onClose: () => void }) {
   const [a, patch] = useDraft(props.initial);
   return (
-    <Sheet title={props.isNew ? 'New answer' : 'Answer'} onClose={props.onClose} wide>
-      <TextInput label="Question" value={a.question} onChange={(question) => patch({ question })} autoFocus={props.isNew} />
-      <TextArea label="Answer" value={a.content} onChange={(content) => patch({ content })} rows={8} hint={`${a.content.length} characters`} />
+    <Sheet title={props.isNew ? t('vault.newAnswer') : t('vault.answer')} onClose={props.onClose} wide>
+      <TextInput label={t('vault.question')} value={a.question} onChange={(question) => patch({ question })} autoFocus={props.isNew} />
+      <TextArea label={t('vault.answer')} value={a.content} onChange={(content) => patch({ content })} rows={8} hint={t('vault.characters', { count: a.content.length })} />
       <div className="row-wrap">
         <button
           className="btn btn-primary grow"
@@ -357,27 +358,27 @@ function AnswerSheet(props: { initial: Answer; isNew: boolean; onClose: () => vo
             props.onClose();
           }}
         >
-          Save
+          {t('vault.save')}
         </button>
         <button
           className="btn"
           onClick={async () => {
             await copyText(a.content);
-            toast('Copied');
+            toast(t('vault.copied'));
           }}
         >
-          Copy
+          {t('vault.copy')}
         </button>
         {!props.isNew && (
           <button
             className="btn btn-danger"
             onClick={async () => {
-              if (!(await confirmDialog({ title: 'Delete this answer?', confirmLabel: 'Delete', danger: true }))) return;
+              if (!(await confirmDialog({ title: t('vault.deleteAnswerTitle'), confirmLabel: t('vault.delete'), danger: true }))) return;
               await db.answers.delete(a.id);
               props.onClose();
             }}
           >
-            Delete
+            {t('vault.delete')}
           </button>
         )}
       </div>
@@ -400,13 +401,13 @@ function InboxTab({ inbox, setAction }: { inbox: InboxItem[]; setAction: SetActi
 
   return (
     <div>
-      <Field label="Quick capture" hint="Jot it down now, turn it into a proper entry later.">
-        <AutoTextarea value={text} onChange={setText} minRows={2} placeholder="e.g. Got praise from the VP for the migration, cut latency 40%" ariaLabel="Quick capture" />
+      <Field label={t('vault.quickCapture')} hint={t('vault.quickCaptureHint')}>
+        <AutoTextarea value={text} onChange={setText} minRows={2} placeholder={t('vault.quickCapturePlaceholder')} ariaLabel={t('vault.quickCapture')} />
       </Field>
       <button className="btn btn-primary btn-block" onClick={add} disabled={!text.trim()}>
-        Add to inbox
+        {t('vault.addToInbox')}
       </button>
-      {inbox.length === 0 && <Empty icon={Inbox} title="Inbox is empty" />}
+      {inbox.length === 0 && <Empty icon={Inbox} title={t('vault.inboxEmpty')} />}
       <div className="list" style={{ marginTop: 14 }}>
         {sorted.map((item) => (
           <div key={item.id} className="card">
@@ -414,15 +415,15 @@ function InboxTab({ inbox, setAction }: { inbox: InboxItem[]; setAction: SetActi
             <div className="card-meta">{fmtDate(item.createdAt, true)}</div>
             <div className="row-wrap" style={{ marginTop: 10 }}>
               <button className="btn btn-small btn-primary" onClick={() => setConverting(item)}>
-                Make an entry
+                {t('vault.makeEntry')}
               </button>
               <button
                 className="btn btn-small btn-quiet"
                 onClick={async () => {
-                  if (await confirmDialog({ title: 'Delete this note?', confirmLabel: 'Delete', danger: true })) await db.inbox.delete(item.id);
+                  if (await confirmDialog({ title: t('vault.deleteNoteTitle'), confirmLabel: t('vault.delete'), danger: true })) await db.inbox.delete(item.id);
                 }}
               >
-                Delete
+                {t('vault.delete')}
               </button>
             </div>
           </div>
