@@ -1,4 +1,35 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/apps.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  title: 'Bewerbungen',
+  newApplication: 'Neue Bewerbung',
+  newShort: 'Neu',
+  overdue: { one: '{count} Tag überfällig', other: '{count} Tage überfällig' },
+  today: 'Heute',
+  tomorrow: 'Morgen',
+  inDays: { one: 'In {count} Tag', other: 'In {count} Tagen' },
+  stageInterviews: 'Gespräche',
+  deadlineOn: 'Frist: {date}',
+  highPriority: 'Hohe Priorität',
+  emptyTitle: 'Noch keine Bewerbungen',
+  emptyAction: 'Erste Bewerbung anlegen',
+  emptyBody: 'Füge den Link zu einer Stellenanzeige ein – Applycator liest sie und listet auf, was du einreichen musst.',
+  pipeline: 'Phasen',
+  filterPlaceholder: 'Nach Stelle, Unternehmen, Ort filtern',
+  filterLabel: 'Bewerbungen filtern',
+  view: 'Ansicht',
+  viewList: 'Liste',
+  viewBoard: 'Spalten',
+  viewCompanies: 'Unternehmen',
+  filter: 'Filter',
+  filterActive: 'Aktiv',
+  filterClosed: 'Abgeschlossen',
+  filterAll: 'Alle',
+  noMatch: 'Nichts passt zu diesem Filter',
+  boardEmpty: 'Nichts hier',
+  applicationCount: { one: '{count} Bewerbung', other: '{count} Bewerbungen' },
+  needsAttention: 'Zu erledigen',
+  showFewer: 'Weniger anzeigen',
+  showAll: 'Alle {count} anzeigen',
+} satisfies Translation<typeof en>;

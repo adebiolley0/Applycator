@@ -7,9 +7,13 @@ import { ATS_LABELS, detectAts, fetchPosting, type NormalisedPosting } from '../
 import { fmtDate, statusLabel } from '../core/domain';
 import { createApplication } from '../actions';
 import { ClipboardPaste, Download, LoaderCircle } from 'lucide-react';
+import { t } from '../i18n';
 import { ICON_SMALL, Notice, TextArea, TextInput, TopBar } from './common';
 
 const firstUrl = (s: string) => s.match(/https?:\/\/\S+/)?.[0] ?? '';
+const URL_PLACEHOLDER = 'https://…'; // i18n-ignore: sample value
+const WEBSITE_PLACEHOLDER = 'https://example.com'; // i18n-ignore: sample value
+const CAREERS_PLACEHOLDER = 'https://example.com/careers'; // i18n-ignore: sample value
 
 export function NewApplicationPage() {
   const navigate = useNavigate();
@@ -49,11 +53,7 @@ export function NewApplicationPage() {
       if (!companyName.trim()) setCompanyName(p.company);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setError(
-        /Failed to fetch|NetworkError|Load failed/i.test(msg)
-          ? 'Could not reach the job page from here. Paste the job text below instead.'
-          : msg,
-      );
+      setError(/Failed to fetch|NetworkError|Load failed/i.test(msg) ? t('newApp.unreachable') : msg);
       setShowPaste(true);
     } finally {
       setBusy(false);
@@ -83,46 +83,47 @@ export function NewApplicationPage() {
 
   return (
     <>
-      <TopBar title="New application" back="/" width="narrow" />
+      <TopBar title={t('newApp.title')} back="/" width="narrow" />
       <main className="page narrow">
-        <h2 className="section-label">The job</h2>
+        <h2 className="section-label">{t('newApp.theJob')}</h2>
         <TextInput
-          label="Job posting link"
+          label={t('newApp.jobLink')}
           type="url"
           value={jobUrl}
           onChange={setJobUrl}
-          placeholder="https://…"
-          hint={ats !== 'unknown' ? `Recognised: ${ATS_LABELS[ats]}` : 'Greenhouse, Lever and Ashby links are read automatically; other pages are read when possible.'}
+          placeholder={URL_PLACEHOLDER}
+          hint={ats !== 'unknown' ? t('newApp.recognised', { ats: ATS_LABELS[ats] }) : t('newApp.jobLinkHint')}
         />
         {sameJob && (
-          <Notice>
-            You already have an application for this link: {sameJob.title} ({statusLabel(sameJob.status)}).
-          </Notice>
+          <Notice>{t('newApp.alreadyHave', { title: sameJob.title, status: statusLabel(sameJob.status) })}</Notice>
         )}
         <div className="row-wrap" style={{ marginBottom: 14 }}>
           <button className="btn" disabled={!jobUrl.trim() || busy} onClick={read}>
             {busy ? <LoaderCircle {...ICON_SMALL} className="spin" aria-hidden /> : <Download {...ICON_SMALL} aria-hidden />}
-            {busy ? 'Reading…' : posting ? 'Read again' : 'Read posting'}
+            {busy ? t('newApp.reading') : posting ? t('newApp.readAgain') : t('newApp.readPosting')}
           </button>
           <button className="btn btn-quiet" onClick={() => setShowPaste((v) => !v)}>
             <ClipboardPaste {...ICON_SMALL} aria-hidden />
-            {showPaste ? 'Hide pasted text' : 'Paste job text instead'}
+            {showPaste ? t('newApp.hidePaste') : t('newApp.showPaste')}
           </button>
         </div>
         {error && <Notice tone="bad">{error}</Notice>}
         {posting && (
           <Notice tone="good">
-            Read from {ATS_LABELS[posting.ats]}: “{posting.title || 'untitled'}”
-            {posting.location ? `, ${posting.location}` : ''}. {posting.questions.length} form item
-            {posting.questions.length === 1 ? '' : 's'} found.
+            {t(posting.location ? 'newApp.readResultLocation' : 'newApp.readResult', {
+              ats: ATS_LABELS[posting.ats],
+              title: posting.title || t('newApp.untitled'),
+              location: posting.location,
+              count: posting.questions.length,
+            })}
           </Notice>
         )}
-        {showPaste && !posting && <TextArea label="Job text" value={pastedText} onChange={setPastedText} rows={6} placeholder="Paste the full job description here" />}
-        <TextInput label="Role title" value={title} onChange={setTitle} />
+        {showPaste && !posting && <TextArea label={t('newApp.jobText')} value={pastedText} onChange={setPastedText} rows={6} placeholder={t('newApp.jobTextPlaceholder')} />}
+        <TextInput label={t('newApp.roleTitle')} value={title} onChange={setTitle} />
 
-        <h2 className="section-label">The company</h2>
+        <h2 className="section-label">{t('newApp.theCompany')}</h2>
         <label className="field">
-          <span className="field-label">Company name</span>
+          <span className="field-label">{t('newApp.companyName')}</span>
           <input list="company-names" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
           <datalist id="company-names">
             {companies.map((c) => (
@@ -132,24 +133,23 @@ export function NewApplicationPage() {
         </label>
         {existing ? (
           <Notice tone="info">
-            Existing company.{' '}
             {previous.length
-              ? `You applied here before: ${previous.map((a) => `${a.title} (${statusLabel(a.status)}, ${fmtDate(a.createdAt)})`).join('; ')}.`
-              : 'No earlier applications.'}
+              ? t('newApp.existingBefore', { list: previous.map((a) => `${a.title} (${statusLabel(a.status)}, ${fmtDate(a.createdAt)})`).join('; ') })
+              : t('newApp.existingNone')}
           </Notice>
         ) : (
           <>
-            <TextInput label="Company website" type="url" value={website} onChange={setWebsite} placeholder="https://example.com" />
-            <TextInput label="Careers page" type="url" value={careersUrl} onChange={setCareersUrl} placeholder="https://example.com/careers" />
+            <TextInput label={t('newApp.website')} type="url" value={website} onChange={setWebsite} placeholder={WEBSITE_PLACEHOLDER} />
+            <TextInput label={t('newApp.careersPage')} type="url" value={careersUrl} onChange={setCareersUrl} placeholder={CAREERS_PLACEHOLDER} />
           </>
         )}
 
         <button className="btn btn-primary btn-block" style={{ marginTop: 8 }} disabled={!canCreate || busy} onClick={create}>
-          Create application
+          {t('newApp.create')}
         </button>
         {!canCreate && (
           <p className="muted small" style={{ marginTop: 8, textAlign: 'center' }}>
-            A role title and a company name are needed.
+            {t('newApp.needed')}
           </p>
         )}
       </main>
