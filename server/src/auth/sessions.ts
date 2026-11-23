@@ -110,7 +110,7 @@ export async function createSession(
   };
 }
 
-const expired = () => new ApiError(401, 'session_expired', 'Your session has ended. Sign in again.');
+const expired = () => new ApiError(401, 'session_expired', 'error.sessionExpired');
 
 /** Finds the session a refresh token belongs to, without changing anything. */
 export function sessionForRefreshToken(ctx: Ctx, token: string): { session: SessionRow; counter: number } | null {
@@ -206,7 +206,7 @@ export async function authenticate(ctx: Ctx, accessToken: string): Promise<Authe
     userId = payload.sub;
     sessionId = payload.sid;
   } catch {
-    throw new ApiError(401, 'unauthorized', 'Sign in to continue.');
+    throw new ApiError(401, 'unauthorized', 'error.signInToContinue');
   }
   const session = ctx.db.get<SessionRow & { user_status: string }>(
     'SELECT s.*, u.status AS user_status FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.user_id = ?',
@@ -216,6 +216,6 @@ export async function authenticate(ctx: Ctx, accessToken: string): Promise<Authe
   const now = ctx.now();
   // A session ends when it has not been used for too long, as well as at its absolute end.
   if (!session || session.revoked_at || now > session.idle_expires_at || now > session.absolute_expires_at) throw expired();
-  if (session.user_status !== 'active') throw new ApiError(403, 'account_disabled', 'This account is disabled.');
+  if (session.user_status !== 'active') throw new ApiError(403, 'account_disabled', 'error.accountDisabled');
   return { userId, session };
 }

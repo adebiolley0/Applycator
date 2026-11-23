@@ -5,6 +5,7 @@ import type { Ctx } from '../context.ts';
 import { hmacHex, pkceChallenge, randomToken, safeEqual } from '../crypto.ts';
 import { ApiError } from '../errors.ts';
 import { Device, Transport, authResponse, metaOf, parse, requireAuth } from '../http.ts';
+import { requestLocale, t, type Locale } from '../i18n/index.ts';
 import { mails } from '../mail.ts';
 import { startSession } from './routes.ts';
 import { revokeAllSessions } from './sessions.ts';
@@ -163,7 +164,7 @@ export class GoogleClient {
   }
 }
 
-const b64url43 = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Expected a SHA-256 value in base64url');
+const b64url43 = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'field.sha256');
 
 export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
   const { config, db } = ctx;
@@ -176,7 +177,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
   function returnAddress(platform: 'web' | 'ios' | 'android', origin: string | undefined): string {
     if (platform !== 'web') return config.nativeCallbackUrl;
     const chosen = origin ?? config.webOrigins[0];
-    if (!config.webOrigins.includes(chosen)) throw new ApiError(400, 'invalid_request', 'Unknown web app address.');
+    if (!config.webOrigins.includes(chosen)) throw new ApiError(400, 'invalid_request', 'error.unknownWebAddress');
     return `${chosen}/#/auth/callback`;
   }
 
@@ -188,11 +189,13 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
       .redirect(`${returnTo}?${new URLSearchParams(params).toString()}`, 302);
   };
 
-  const plainPage = (reply: FastifyReply, status: number, text: string) =>
+  /** A page for the browser, in its language. `text` comes from the message catalog, never from the request. */
+  const plainPage = (reply: FastifyReply, status: number, locale: Locale, text: string) =>
     reply
       .code(status)
       .type('text/html; charset=utf-8')
-      .send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Applycator</title><body style="font: 16px/1.5 system-ui, sans-serif; margin: 15vh auto; max-width: 28rem; padding: 0 1.5rem"><h1 style="font-size: 1.25rem">Applycator</h1><p>${text}</p></body>`);
+      .header('content-language', locale)
+      .send(`<!doctype html><html lang="${locale}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Applycator</title><body style="font: 16px/1.5 system-ui, sans-serif; margin: 15vh auto; max-width: 28rem; padding: 0 1.5rem"><h1 style="font-size: 1.25rem">Applycator</h1><p>${text.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</p></body>`);
 
   // -------------------------------------------------------------------------------------------
   app.get('/v1/auth/google/start', { config: { rateLimit: { max: 30, timeWindow: 600_000 } } }, async (req, reply) => {
@@ -267,7 +270,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
     const state = query.state ? db.get<StateRow>('SELECT * FROM oauth_states WHERE state_hash = ?', stateHash) : undefined;
     db.run('DELETE FROM oauth_states WHERE state_hash = ?', stateHash);
     if (!state || state.expires_at < ctx.now()) {
-      return plainPage(reply, 400, 'This sign-in link has expired or was already used. Go back to Applycator and try again.');
+      return plainPage(reply, 400, requestLocale(req), t(requestLocale(req), 'page.linkExpired'));
     }
     const meta = metaOf(req);
     try {
@@ -283,7 +286,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
         return backToApp(reply, state.return_to, { linked: '1' });
       }
 
-      const { user, isNewUser } = resolveUser(profile, meta);
+      const { user, isNewUser } = resolveUser(profile, meta, requestLocale(req));
       const ticket = randomToken(32);
       db.run(
         'INSERT INTO login_tickets (ticket_hash, user_id, app_challenge, auth_method, is_new_user, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -304,7 +307,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
   });
 
   /** Finds or creates the account for a Google profile whose email Google has verified. */
-  function resolveUser(profile: GoogleProfile, meta: { ip: string; userAgent: string }): { user: UserRow; isNewUser: boolean } {
+  function resolveUser(profile: GoogleProfile, meta: { ip: string; userAgent: string }, locale: Locale): { user: UserRow; isNewUser: boolean } {
     const now = ctx.now();
     const identity = db.get<{ user_id: string }>("SELECT user_id FROM identities WHERE provider = 'google' AND subject = ?", profile.subject);
     if (identity) {
@@ -334,7 +337,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
         db.run("INSERT INTO identities (provider, subject, user_id, email, created_at, last_login_at) VALUES ('google', ?, ?, ?, ?, ?)", profile.subject, existing.id, profile.email, now, now);
       });
       ctx.audit({ event: 'google_linked', userId: existing.id, ...meta, detail: { via: 'sign-in' } });
-      ctx.mail(mails.googleLinked(existing.email, profile.email));
+      ctx.mail(mails.googleLinked(existing, profile.email));
       return { user: findUserById(ctx, existing.id)!, isNewUser: false };
     }
 
@@ -342,7 +345,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (mode === 'closed' || (mode === 'allowlist' && !allowlist.includes(profile.email))) throw new FlowError('registration_closed');
     const user = db.tx(() => {
       // Continuing with Google on the sign-in screen is shown as accepting the terms.
-      const created = createUser(ctx, { email: profile.email, passwordHash: null, name: profile.name, verified: true, acceptedTerms: true });
+      const created = createUser(ctx, { email: profile.email, passwordHash: null, name: profile.name, verified: true, acceptedTerms: true, locale });
       db.run("INSERT INTO identities (provider, subject, user_id, email, created_at, last_login_at) VALUES ('google', ?, ?, ?, ?, ?)", profile.subject, created.id, profile.email, now, now);
       return created;
     });
@@ -359,7 +362,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
     if (db.get("SELECT 1 FROM identities WHERE provider = 'google' AND user_id = ?", user.id)) throw new FlowError('already_linked');
     db.run("INSERT INTO identities (provider, subject, user_id, email, created_at) VALUES ('google', ?, ?, ?, ?)", profile.subject, user.id, profile.email, now);
     ctx.audit({ event: 'google_linked', userId: user.id, ...meta, detail: { via: 'settings' } });
-    ctx.mail(mails.googleLinked(user.email, profile.email));
+    ctx.mail(mails.googleLinked(user, profile.email));
   }
 
   // -------------------------------------------------------------------------------------------
@@ -371,11 +374,17 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
       hash,
     );
     db.run('DELETE FROM login_tickets WHERE ticket_hash = ?', hash);
-    const invalid = new ApiError(400, 'invalid_code', 'This sign-in attempt has expired. Try again.');
+    const invalid = new ApiError(400, 'invalid_code', 'error.googleAttemptExpired');
     if (!ticket || ticket.expires_at < ctx.now()) throw invalid;
     if (!safeEqual(pkceChallenge(body.verifier), ticket.app_challenge)) throw invalid;
-    const user = findUserById(ctx, ticket.user_id);
+    let user = findUserById(ctx, ticket.user_id);
     if (!user || user.status !== 'active') throw invalid;
+    // The account was created from the browser, which may speak another language than the app.
+    // The app says which one it uses; that is the account's language from now on.
+    if (ticket.is_new_user === 1 && req.headers['accept-language']) {
+      db.run('UPDATE users SET locale = ? WHERE id = ?', requestLocale(req), user.id);
+      user = findUserById(ctx, user.id)!;
+    }
 
     const tokens = await startSession(ctx, user, { device: body.device, transport: body.transport, authMethod: 'google', meta: metaOf(req), quiet: ticket.is_new_user === 1 });
     return authResponse(ctx, reply, user, tokens, ticket.is_new_user === 1);
@@ -387,7 +396,7 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.post('/v1/account/google/link', { config: { rateLimit: { max: 10, timeWindow: 600_000 } } }, async (req) => {
     const auth = await requireAuth(ctx, req);
     const body = parse(z.object({ platform: z.enum(['web', 'ios', 'android']), challenge: b64url43, origin: z.string().max(200).optional() }), req.body);
-    if (!config.google) throw new ApiError(400, 'google_not_configured', 'Google sign-in is not set up on this server.');
+    if (!config.google) throw new ApiError(400, 'google_not_configured', 'error.googleNotConfigured');
     returnAddress(body.platform, body.origin);
     const intent = randomToken(32);
     db.run('INSERT INTO link_intents (intent_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)', lookup('intent', intent), auth.userId, ctx.now(), ctx.now() + INTENT_TTL_MS);
@@ -399,11 +408,11 @@ export function googleRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.delete('/v1/account/google', async (req, reply) => {
     const auth = await requireAuth(ctx, req);
     const user = findUserById(ctx, auth.userId)!;
-    if (!user.password_hash) throw new ApiError(409, 'conflict', 'Set a password first, otherwise you could no longer sign in.');
+    if (!user.password_hash) throw new ApiError(409, 'conflict', 'error.setPasswordFirst');
     const removed = db.run("DELETE FROM identities WHERE provider = 'google' AND user_id = ?", user.id).changes;
     if (removed) {
       ctx.audit({ event: 'google_unlinked', userId: user.id, sessionId: auth.session.id, ...metaOf(req) });
-      ctx.mail(mails.googleUnlinked(user.email));
+      ctx.mail(mails.googleUnlinked(user));
     }
     return reply.code(204).send();
   });

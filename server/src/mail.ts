@@ -1,4 +1,5 @@
 import type { Config } from './config.ts';
+import { localeOf, t, type MessageKey, type Params } from './i18n/index.ts';
 
 export interface Mail {
   to: string;
@@ -59,60 +60,56 @@ export function createMailer(config: Config, print: (line: string) => void): Mai
   return new DevMailer(config.env === 'production' ? () => {} : print);
 }
 
-const footer = '\n\nIf this was not you, you can ignore this message. Nobody can get into your account without the code.\n\nApplycator';
-const alertFooter = '\n\nIf this was not you, change your password now and sign out your other devices under Settings → Account.\n\nApplycator';
 const groups = (code: string) => (code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : `${code.slice(0, 3)} ${code.slice(3)}`);
 
-/** Every message the server sends. Plain text only: no tracking pixels, no remote content. */
+/** Who an email goes to, and the language it is written in (the account's). */
+export interface Recipient {
+  email: string;
+  locale?: string | null;
+}
+
+type Kind = 'code' | 'alert' | 'none';
+
+/**
+ * Builds a message in the recipient's language. Plain text only: no tracking pixels, no remote content.
+ * A code goes on its own line, indented by four spaces, in every language (devices and tests read it from there).
+ */
+function compose(to: Recipient, subject: MessageKey, parts: { intro: MessageKey; code?: string; after?: MessageKey; kind: Kind; params?: Params }): Mail {
+  const locale = localeOf(to);
+  const params = { ...parts.params, ...(parts.code ? { code: groups(parts.code) } : {}) };
+  const paragraphs = [t(locale, parts.intro, params)];
+  if (parts.code) paragraphs.push(`    ${groups(parts.code)}`);
+  if (parts.after) paragraphs.push(t(locale, parts.after, params));
+  let text = paragraphs.join('\n\n');
+  if (parts.kind === 'code') text += `\n\n${t(locale, 'mail.codeFooter')}`;
+  if (parts.kind === 'alert') text += `\n\n${t(locale, 'mail.alertFooter')}`;
+  return { to: to.email, subject: t(locale, subject, params), text: `${text}\n\nApplycator` };
+}
+
+const METHOD: Record<'password' | 'google' | 'email_code', MessageKey> = { password: 'mail.methodPassword', google: 'mail.methodGoogle', email_code: 'mail.methodEmailCode' };
+
+/** Every message the server sends, each in the language of the account it is about. */
 export const mails = {
-  verifyEmail: (to: string, code: string, minutes: number): Mail => ({
-    to,
-    subject: `${groups(code)} is your Applycator code`,
-    text: `Welcome to Applycator.\n\nEnter this code in the app to confirm your email address:\n\n    ${groups(code)}\n\nIt works for ${minutes} minutes.${footer}`,
-  }),
-  alreadyRegistered: (to: string): Mail => ({
-    to,
-    subject: 'You already have an Applycator account',
-    text: `Someone (probably you) tried to create an Applycator account with this address, but one already exists.\n\nSign in with your password, or choose "Forgot password" on the sign-in screen to set a new one.${footer}`,
-  }),
-  resetPassword: (to: string, code: string, minutes: number): Mail => ({
-    to,
-    subject: `${groups(code)} is your Applycator password reset code`,
-    text: `Enter this code in the app to choose a new password:\n\n    ${groups(code)}\n\nIt works for ${minutes} minutes and can be used once.${footer}`,
-  }),
-  passwordChanged: (to: string): Mail => ({
-    to,
-    subject: 'Your Applycator password was changed',
-    text: `The password of your Applycator account was just changed, and other devices were signed out.${alertFooter}`,
-  }),
-  changeEmail: (to: string, code: string, minutes: number): Mail => ({
-    to,
-    subject: `${groups(code)} confirms your new Applycator email`,
-    text: `Enter this code in the app to use this address for your Applycator account:\n\n    ${groups(code)}\n\nIt works for ${minutes} minutes.${footer}`,
-  }),
-  emailChanged: (to: string, newEmail: string): Mail => ({
-    to,
-    subject: 'Your Applycator email address was changed',
-    text: `The email address of your Applycator account was changed to ${newEmail}. This address no longer signs in.${alertFooter}`,
-  }),
-  newSignIn: (to: string, device: string, method: string): Mail => ({
-    to,
-    subject: 'New sign-in to your Applycator account',
-    text: `Your account was just used to sign in on a new device: ${device || 'unknown device'} (${method}).${alertFooter}`,
-  }),
-  googleLinked: (to: string, googleEmail: string): Mail => ({
-    to,
-    subject: 'Google sign-in was added to your Applycator account',
-    text: `You can now sign in to Applycator with the Google account ${googleEmail}.${alertFooter}`,
-  }),
-  googleUnlinked: (to: string): Mail => ({
-    to,
-    subject: 'Google sign-in was removed from your Applycator account',
-    text: `Google sign-in was removed from your Applycator account. Use your email address and password to sign in.${alertFooter}`,
-  }),
-  accountDeleted: (to: string): Mail => ({
-    to,
-    subject: 'Your Applycator account was deleted',
-    text: `Your Applycator account and everything stored in it on our server (applications, vault, documents) were deleted. This cannot be undone.\n\nData that is still on your own devices is removed when you sign out there.\n\nApplycator`,
-  }),
+  verifyEmail: (to: Recipient, code: string, minutes: number): Mail =>
+    compose(to, 'mail.verifySubject', { intro: 'mail.verifyIntro', code, after: 'mail.codeExpiry', kind: 'code', params: { minutes } }),
+  alreadyRegistered: (to: Recipient): Mail => compose(to, 'mail.alreadyRegisteredSubject', { intro: 'mail.alreadyRegisteredText', kind: 'code' }),
+  resetPassword: (to: Recipient, code: string, minutes: number): Mail =>
+    compose(to, 'mail.resetSubject', { intro: 'mail.resetIntro', code, after: 'mail.resetExpiry', kind: 'code', params: { minutes } }),
+  passwordChanged: (to: Recipient): Mail => compose(to, 'mail.passwordChangedSubject', { intro: 'mail.passwordChangedText', kind: 'alert' }),
+  changeEmail: (to: Recipient, code: string, minutes: number): Mail =>
+    compose(to, 'mail.changeEmailSubject', { intro: 'mail.changeEmailIntro', code, after: 'mail.codeExpiry', kind: 'code', params: { minutes } }),
+  emailChanged: (to: Recipient, newEmail: string): Mail =>
+    compose(to, 'mail.emailChangedSubject', { intro: 'mail.emailChangedText', kind: 'alert', params: { newEmail } }),
+  newSignIn: (to: Recipient, device: string, method: 'password' | 'google' | 'email_code'): Mail => {
+    const locale = localeOf(to);
+    return compose(to, 'mail.newSignInSubject', {
+      intro: 'mail.newSignInText',
+      kind: 'alert',
+      params: { device: device || t(locale, 'mail.unknownDevice'), method: t(locale, METHOD[method]) },
+    });
+  },
+  googleLinked: (to: Recipient, googleEmail: string): Mail =>
+    compose(to, 'mail.googleLinkedSubject', { intro: 'mail.googleLinkedText', kind: 'alert', params: { googleEmail } }),
+  googleUnlinked: (to: Recipient): Mail => compose(to, 'mail.googleUnlinkedSubject', { intro: 'mail.googleUnlinkedText', kind: 'alert' }),
+  accountDeleted: (to: Recipient): Mail => compose(to, 'mail.accountDeletedSubject', { intro: 'mail.accountDeletedText', kind: 'none' }),
 };

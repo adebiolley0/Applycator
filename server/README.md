@@ -4,6 +4,7 @@ Accounts, sync between a person's devices, encrypted storage for records and fil
 
 - **Node 24.7 or newer.** Uses the database (SQLite), password hashing (Argon2id) and TypeScript support that ship with Node, so there is nothing to compile and few dependencies (Fastify, zod, jose, nodemailer).
 - **Runs TypeScript directly:** `node src/main.ts`. No build step.
+- **Six languages** (English, French, German, Dutch, Spanish, Italian): errors follow the request's `Accept-Language`, emails the account's language (set at sign-up, changed with `PATCH /v1/account { locale }`). Messages live in `src/i18n/`; see [docs/I18N.md](../docs/I18N.md).
 
 ## Run it locally
 

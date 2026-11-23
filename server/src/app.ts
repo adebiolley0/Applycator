@@ -11,6 +11,7 @@ import { authRoutes } from './auth/routes.ts';
 import { blobRoutes } from './blobs.ts';
 import type { Ctx } from './context.ts';
 import { ApiError } from './errors.ts';
+import { requestLocale, t, type MessageKey } from './i18n/index.ts';
 import { DevMailer } from './mail.ts';
 import { syncRoutes } from './sync/routes.ts';
 
@@ -78,7 +79,7 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
         // Only our own web app may send the session cookie.
         credentials: web,
         methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
-        allowedHeaders: ['authorization', 'content-type', 'x-applycator-client'],
+        allowedHeaders: ['authorization', 'content-type', 'x-applycator-client', 'accept-language'],
         maxAge: 600,
       });
     },
@@ -92,27 +93,30 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
       max: 600,
       timeWindow: 60_000,
       errorResponseBuilder: (_req, context) =>
-        new ApiError(429, 'rate_limited', 'Too many requests. Wait a moment and try again.', { retryAfter: Math.ceil(context.ttl / 1000) }),
+        new ApiError(429, 'rate_limited', 'error.tooManyRequests', { retryAfter: Math.ceil(context.ttl / 1000) }),
     });
   }
 
   app.setErrorHandler((err: FastifyError | ApiError, req, reply) => {
+    const locale = requestLocale(req);
     let status = 500;
     let code: ApiErrorCode = 'internal';
-    let message = 'Something went wrong on the server.';
+    let key: MessageKey = 'error.internal';
+    let message: string | undefined;
     let extra: Pick<ApiErrorBody['error'], 'retryAfter' | 'fields' | 'pending'> = {};
     if (err instanceof ApiError) {
-      ({ status, code, message } = err);
-      extra = { retryAfter: err.retryAfter, fields: err.fields, pending: err.pending };
+      ({ status, code } = err);
+      message = err.messageIn(locale);
+      extra = { retryAfter: err.retryAfter, fields: err.fieldsIn(locale), pending: err.pending };
     } else if (err.statusCode === 413 || err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
-      [status, code, message] = [413, 'payload_too_large', 'That is too large to send in one request.'];
+      [status, code, key] = [413, 'payload_too_large', 'error.tooLarge'];
     } else if (typeof err.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500) {
-      [status, code, message] = [err.statusCode, err.statusCode === 404 ? 'not_found' : 'invalid_request', 'The request could not be understood.'];
+      [status, code, key] = [err.statusCode, err.statusCode === 404 ? 'not_found' : 'invalid_request', 'error.badRequest'];
     } else {
       req.log.error({ err }, 'Unhandled error');
     }
     if (extra.retryAfter) void reply.header('retry-after', String(extra.retryAfter));
-    const body: ApiErrorBody = { error: { code, message, ...extra } };
+    const body: ApiErrorBody = { error: { code, message: message ?? t(locale, key), ...extra } };
     return reply.code(status).send(body);
   });
 
@@ -167,8 +171,8 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
     });
   }
 
-  app.setNotFoundHandler((_req, reply) => {
-    const body: ApiErrorBody = { error: { code: 'not_found', message: 'Not found.' } };
+  app.setNotFoundHandler((req, reply) => {
+    const body: ApiErrorBody = { error: { code: 'not_found', message: t(requestLocale(req), 'error.notFound') } };
     return reply.code(404).send(body);
   });
 

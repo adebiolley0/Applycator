@@ -1,7 +1,8 @@
 import { crc32, deflateRawSync } from 'node:zlib';
 import type { Ctx } from './context.ts';
 import { readBlob } from './blobs.ts';
-import { EVENT_LABELS } from './audit.ts';
+import { eventLabel } from './audit.ts';
+import { localeOf, t } from './i18n/index.ts';
 import { allRecords } from './sync/store.ts';
 import { toAccountUser, type UserRow } from './auth/users.ts';
 
@@ -84,25 +85,13 @@ const safeName = (s: string) =>
     .replace(/^\.+/, '')
     .slice(0, 80) || 'file';
 
-const README = `Applycator data export
-======================
-
-This archive holds everything the Applycator server stores for your account.
-
-account.json     Your profile, sign-in methods, the terms you accepted and your signed-in devices.
-activity.json    Security events for your account (sign-ins, password changes, ...).
-data/*.json      Your records, one file per kind (applications, vault entries, drafts, ...).
-files/           The documents and attachments you uploaded, as you uploaded them.
-
-The JSON files are plain text and can be opened in any editor or imported elsewhere.
-Not included: your password (the server only keeps a one-way hash) and AI provider API keys
-(those never leave your devices).
-`;
 
 /** Everything held for one account, as archive entries. */
 export function* exportEntries(ctx: Ctx, user: UserRow): Generator<ZipEntry> {
   const { db } = ctx;
-  yield { name: 'README.txt', data: Buffer.from(README) };
+  // Written in the account's language; the file and field names stay as they are.
+  const locale = localeOf(user);
+  yield { name: 'README.txt', data: Buffer.from(t(locale, 'export.readme')) };
 
   const sessions = db.all<{ device_name: string; platform: string; auth_method: string; created_at: number; last_used_at: number; ip: string; revoked_at: number | null }>(
     'SELECT device_name, platform, auth_method, created_at, last_used_at, ip, revoked_at FROM sessions WHERE user_id = ? ORDER BY created_at',
@@ -135,7 +124,7 @@ export function* exportEntries(ctx: Ctx, user: UserRow): Generator<ZipEntry> {
   );
   yield {
     name: 'activity.json',
-    data: json(events.map((e) => ({ at: iso(e.at), event: e.event, description: EVENT_LABELS[e.event] ?? e.event, ip: e.ip, device: e.user_agent, detail: e.detail ? JSON.parse(e.detail) : undefined }))),
+    data: json(events.map((e) => ({ at: iso(e.at), event: e.event, description: eventLabel(locale, e.event), ip: e.ip, device: e.user_agent, detail: e.detail ? JSON.parse(e.detail) : undefined }))),
   };
 
   const names = new Map<string, string>();

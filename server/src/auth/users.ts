@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AccountUser } from '../../../shared/protocol.ts';
 import type { Ctx } from '../context.ts';
 import { hmacHex, randomDigits, randomToken, safeEqual } from '../crypto.ts';
+import { localeOf, type Locale } from '../i18n/index.ts';
 
 export interface UserRow {
   id: string;
@@ -20,6 +21,8 @@ export interface UserRow {
   tombstone_floor: number;
   sync_epoch: string;
   storage_bytes: number;
+  /** One of LOCALES (shared/i18n/locales.ts): the language of this account's emails. */
+  locale: string;
 }
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -29,14 +32,14 @@ export const findUserById = (ctx: Ctx, id: string) => ctx.db.get<UserRow>('SELEC
 
 export function createUser(
   ctx: Ctx,
-  input: { email: string; passwordHash: string | null; name: string; verified: boolean; acceptedTerms: boolean },
+  input: { email: string; passwordHash: string | null; name: string; verified: boolean; acceptedTerms: boolean; locale: Locale },
 ): UserRow {
   const now = ctx.now();
   const id = randomUUID();
   ctx.db.run(
     `INSERT INTO users (id, email, email_verified_at, password_hash, password_changed_at, name, terms_version, terms_accepted_at,
-       created_at, updated_at, sync_epoch)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       created_at, updated_at, sync_epoch, locale)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     normalizeEmail(input.email),
     input.verified ? now : null,
@@ -48,6 +51,7 @@ export function createUser(
     now,
     now,
     randomToken(9),
+    input.locale,
   );
   return findUserById(ctx, id)!;
 }
@@ -62,6 +66,7 @@ export function toAccountUser(ctx: Ctx, user: UserRow): AccountUser {
     hasPassword: user.password_hash !== null,
     google: google ? { linked: true, email: google.email ?? undefined } : { linked: false },
     createdAt: new Date(user.created_at).toISOString(),
+    locale: localeOf(user),
   };
 }
 

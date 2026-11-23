@@ -226,6 +226,11 @@ const MIGRATIONS: { id: string; sql: string }[] = [
       CREATE INDEX audit_at ON audit_log(at);
     `,
   },
+  {
+    // The language emails and server messages are written in (shared/i18n/locales.ts).
+    id: '002-user-locale',
+    sql: `ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'en';`,
+  },
 ];
 
 function migrate(db: Db): void {

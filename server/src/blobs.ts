@@ -55,18 +55,18 @@ export function blobRoutes(app: FastifyInstance, ctx: Ctx): void {
         const body = parse(z.object({ data: z.string().regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Expected base64') }), req.body);
         data = Buffer.from(body.data, 'base64');
       }
-      if (data.length === 0) throw new ApiError(400, 'invalid_request', 'The file is empty.');
-      if (data.length > maxBytes) throw new ApiError(413, 'payload_too_large', `Files can be at most ${Math.floor(maxBytes / 1024 / 1024)} MB.`);
+      if (data.length === 0) throw new ApiError(400, 'invalid_request', 'error.fileEmpty');
+      if (data.length > maxBytes) throw new ApiError(413, 'payload_too_large', 'error.fileTooLarge', { params: { size: Math.floor(maxBytes / 1024 / 1024) } });
 
       const sha256 = createHash('sha256').update(data).digest('hex');
       const existing = db.get<{ sha256: string }>('SELECT sha256 FROM blobs WHERE user_id = ? AND collection = ? AND id = ?', auth.userId, collection, id);
       if (existing) {
         if (existing.sha256 === sha256) return reply.code(204).send();
-        throw new ApiError(409, 'conflict', 'A different file is already stored for this record.');
+        throw new ApiError(409, 'conflict', 'error.fileConflict');
       }
       const user = db.get<{ storage_bytes: number }>('SELECT storage_bytes FROM users WHERE id = ?', auth.userId)!;
       if (user.storage_bytes + data.length > config.limits.userStorageBytes) {
-        throw new ApiError(413, 'quota_exceeded', 'Your file storage is full. Delete documents you no longer need.');
+        throw new ApiError(413, 'quota_exceeded', 'error.quotaExceeded');
       }
 
       const file = blobPath(ctx, auth.userId, collection, id);
@@ -105,7 +105,7 @@ export function blobRoutes(app: FastifyInstance, ctx: Ctx): void {
       return row ? { exists: true, size: row.size, sha256: row.sha256 } : { exists: false };
     }
     const data = readBlob(ctx, auth.userId, collection, id);
-    if (!data) throw notFound('This file is not on the server.');
+    if (!data) throw notFound('error.fileMissing');
     if (format === 'base64') return { data: data.toString('base64'), size: data.length };
     // Never let a browser interpret an uploaded file as a page.
     return reply

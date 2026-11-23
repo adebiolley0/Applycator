@@ -1,4 +1,5 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto';
+import { render, type Locale, type Text } from '../i18n/index.ts';
 
 export interface ArgonParams {
   memoryKiB: number;
@@ -92,18 +93,24 @@ const COMMON = new Set(
     .filter(Boolean),
 );
 
-/** Returns why a password is not acceptable, or null when it is fine. */
-export function passwordProblem(password: string, minLength: number, context: { email?: string; name?: string } = {}): string | null {
+/** Says why a password is not acceptable, as a message to write in the person's language, or null when it is fine. */
+export function passwordIssue(password: string, minLength: number, context: { email?: string; name?: string } = {}): Text | null {
   const length = [...password].length;
-  if (length < minLength) return `Use at least ${minLength} characters.`;
-  if (length > 256) return 'Use at most 256 characters.';
+  if (length < minLength) return { key: 'password.tooShort', params: { min: minLength } };
+  if (length > 256) return { key: 'password.tooLong', params: { max: 256 } };
   const lower = password.toLowerCase();
-  if (COMMON.has(lower)) return 'This password is too common. Choose something harder to guess.';
-  if (/^(.)\1+$/.test(password)) return 'Do not use one repeated character.';
+  if (COMMON.has(lower)) return { key: 'password.common' };
+  if (/^(.)\1+$/.test(password)) return { key: 'password.repeated' };
   const email = context.email?.toLowerCase() ?? '';
   const local = email.split('@')[0] ?? '';
-  if (email && (lower === email || (local.length >= 4 && lower === local))) return 'Do not use your email address as your password.';
+  if (email && (lower === email || (local.length >= 4 && lower === local))) return { key: 'password.isEmail' };
   const name = context.name?.trim().toLowerCase() ?? '';
-  if (name.length >= 4 && lower.replace(/\s+/g, '') === name.replace(/\s+/g, '')) return 'Do not use your name as your password.';
+  if (name.length >= 4 && lower.replace(/\s+/g, '') === name.replace(/\s+/g, '')) return { key: 'password.isName' };
   return null;
+}
+
+/** Returns why a password is not acceptable, written in a language (English by default), or null when it is fine. */
+export function passwordProblem(password: string, minLength: number, context: { email?: string; name?: string } = {}, locale: Locale = 'en'): string | null {
+  const issue = passwordIssue(password, minLength, context);
+  return issue ? render(locale, issue) : null;
 }

@@ -2,20 +2,55 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AuthResponse, TokenTransport } from '../../shared/protocol.ts';
 import type { Ctx } from './context.ts';
-import { ApiError, badRequest, unauthorized } from './errors.ts';
+import { ApiError, badRequest, unauthorized, type FieldText } from './errors.ts';
+import { CATALOGS, type Locale, type MessageKey } from './i18n/index.ts';
 import { authenticate, type Authenticated, type IssuedTokens, type RequestMeta } from './auth/sessions.ts';
 import { toAccountUser, type UserRow } from './auth/users.ts';
 
-/** Validates input against a schema; problems are reported per field. */
+type RawIssue = Parameters<ReturnType<typeof z.locales.en>['localeError']>[0];
+
+const ZOD_LOCALES: Record<Locale, () => { localeError: (issue: RawIssue) => unknown }> = {
+  en: z.locales.en,
+  fr: z.locales.fr,
+  de: z.locales.de,
+  nl: z.locales.nl,
+  es: z.locales.es,
+  it: z.locales.it,
+};
+
+/** zod's own message for an issue, in a language (zod ships translations for all six). */
+function zodText(raw: RawIssue): (locale: Locale) => string {
+  return (locale) => {
+    const out = ZOD_LOCALES[locale]().localeError(raw);
+    return typeof out === 'string' ? out : ((out as { message?: string } | undefined)?.message ?? 'Invalid input');
+  };
+}
+
+const isMessageKey = (s: string): s is MessageKey => s in CATALOGS.en;
+
+/**
+ * Validates input against a schema; problems are reported per field. A schema's own messages are
+ * message keys (`z.email('field.validEmail')`); zod's built-in ones are written in the request's language.
+ */
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
-  const result = schema.safeParse(value ?? {});
+  const raws: RawIssue[] = [];
+  const result = schema.safeParse(value ?? {}, {
+    error: (issue) => {
+      raws.push(issue as RawIssue);
+      return `\u0000${raws.length - 1}`;
+    },
+  });
   if (result.success) return result.data;
-  const fields: Record<string, string> = {};
+  const fields: Record<string, FieldText> = {};
   for (const issue of result.error.issues) {
     const key = issue.path.join('.') || '_';
-    if (!(key in fields)) fields[key] = issue.message;
+    if (key in fields) continue;
+    const marker = /^\u0000(\d+)$/.exec(issue.message);
+    if (marker && raws[Number(marker[1])]) fields[key] = zodText(raws[Number(marker[1])]);
+    else if (isMessageKey(issue.message)) fields[key] = { key: issue.message };
+    else fields[key] = () => issue.message;
   }
-  throw badRequest('Some of the information sent is missing or not valid.', fields);
+  throw badRequest('error.invalidInput', fields);
 }
 
 export const Email = z
@@ -23,7 +58,7 @@ export const Email = z
   .trim()
   .max(254)
   .toLowerCase()
-  .pipe(z.email('Enter a valid email address.'));
+  .pipe(z.email('field.validEmail'));
 
 export const Device = z.object({
   deviceId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
@@ -80,7 +115,7 @@ export function assertFromOwnWebApp(ctx: Ctx, req: FastifyRequest): void {
     ctx.config.webOrigins.includes(origin) &&
     typeof req.headers['x-applycator-client'] === 'string' &&
     (site === undefined || site === 'same-origin' || site === 'same-site' || site === 'none');
-  if (!ok) throw new ApiError(403, 'forbidden', 'This request did not come from the Applycator web app.');
+  if (!ok) throw new ApiError(403, 'forbidden', 'error.notFromWebApp');
 }
 
 /** Puts the refresh token where it belongs (cookie or response body) and builds the response. */

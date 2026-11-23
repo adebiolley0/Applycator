@@ -2,7 +2,7 @@ import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ActivityEvent, SessionInfo } from '../../../shared/protocol.ts';
-import { EVENT_LABELS } from '../audit.ts';
+import { eventLabel } from '../audit.ts';
 import { removeUserFiles } from '../blobs.ts';
 import type { Ctx } from '../context.ts';
 import { sha256Hex } from '../crypto.ts';
@@ -10,7 +10,10 @@ import { ApiError, notFound } from '../errors.ts';
 import { exportEntries, zipStream } from '../export.ts';
 import { Email, clearRefreshCookie, metaOf, parse, requireAuth } from '../http.ts';
 import { mails } from '../mail.ts';
-import { hashPassword, passwordProblem, verifyPassword } from '../auth/passwords.ts';
+import { assertStrongPassword } from '../auth/routes.ts';
+import { hashPassword, verifyPassword } from '../auth/passwords.ts';
+import { requestLocale, t, type Locale } from '../i18n/index.ts';
+import { isLocale } from '../../../shared/i18n/locales.ts';
 import { revokeAllSessions, revokeSession, type Authenticated, type SessionRow } from '../auth/sessions.ts';
 import { beginLoginAttempt, clearLoginFailures, findUserByEmail, findUserById, issueCode, redeemCode, toAccountUser, type UserRow } from '../auth/users.ts';
 
@@ -18,11 +21,11 @@ const RECENT_SIGN_IN_MS = 15 * 60_000;
 const Password = z.string().min(1).max(1000);
 
 /** A short description of the browser or app behind a session, for the device list. */
-function describeAgent(ua: string): string {
+function describeAgent(ua: string, locale: Locale): string {
   if (!ua) return '';
   const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
-  return [browser, os].filter(Boolean).join(' on ');
+  return browser && os ? t(locale, 'device.browserOn', { browser, os }) : browser || os;
 }
 
 export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
@@ -34,18 +37,18 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
    */
   async function assertReauthenticated(auth: Authenticated, user: UserRow, currentPassword: string | undefined, meta: { ip: string; userAgent: string }) {
     if (user.password_hash) {
-      if (!currentPassword) throw new ApiError(403, 'reauth_required', 'Enter your password to continue.');
+      if (!currentPassword) throw new ApiError(403, 'reauth_required', 'error.enterPassword');
       // Counted before it is checked, like a sign-in: a stolen session must not allow unlimited guesses at the password.
       const attempt = beginLoginAttempt(ctx, user.email);
-      if (!attempt.allowed) throw new ApiError(429, 'account_locked', 'Too many failed attempts. Wait a little and try again.', { retryAfter: attempt.retryAfter });
+      if (!attempt.allowed) throw new ApiError(429, 'account_locked', 'error.accountLockedShort', { retryAfter: attempt.retryAfter });
       const { ok } = await verifyPassword(currentPassword, user.password_hash, config.password.argon, ctx.keys.pepper);
       if (!ok) {
         ctx.audit({ event: 'login_failed', userId: user.id, sessionId: auth.session.id, ...meta, detail: { during: 'reauthentication' } });
-        throw new ApiError(403, 'invalid_credentials', 'That password is not right.');
+        throw new ApiError(403, 'invalid_credentials', 'error.wrongPassword');
       }
       clearLoginFailures(ctx, user.email);
     } else if (ctx.now() - auth.session.created_at > RECENT_SIGN_IN_MS) {
-      throw new ApiError(403, 'reauth_required', 'For your security, sign out and sign in again, then retry within 15 minutes.');
+      throw new ApiError(403, 'reauth_required', 'error.reauthRecent', { params: { minutes: RECENT_SIGN_IN_MS / 60_000 } });
     }
   }
 
@@ -56,8 +59,16 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.patch('/v1/account', async (req) => {
     const auth = await requireAuth(ctx, req);
-    const body = parse(z.object({ name: z.string().trim().max(120) }), req.body);
-    db.run('UPDATE users SET name = ?, updated_at = ? WHERE id = ?', body.name, ctx.now(), auth.userId);
+    const body = parse(
+      z.object({
+        name: z.string().trim().max(120).optional(),
+        // The language of this account's emails; the app sends it when the person changes it.
+        locale: z.string().refine(isLocale, 'field.locale').optional(),
+      }),
+      req.body,
+    );
+    if (body.name !== undefined) db.run('UPDATE users SET name = ?, updated_at = ? WHERE id = ?', body.name, ctx.now(), auth.userId);
+    if (body.locale !== undefined) db.run('UPDATE users SET locale = ?, updated_at = ? WHERE id = ?', body.locale, ctx.now(), auth.userId);
     ctx.audit({ event: 'profile_updated', userId: auth.userId, sessionId: auth.session.id, ...metaOf(req) });
     return { user: toAccountUser(ctx, findUserById(ctx, auth.userId)!) };
   });
@@ -69,8 +80,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
     const user = findUserById(ctx, auth.userId)!;
     const meta = metaOf(req);
     await assertReauthenticated(auth, user, body.currentPassword, meta);
-    const problem = passwordProblem(body.newPassword, config.password.minLength, { email: user.email, name: user.name });
-    if (problem) throw new ApiError(400, 'weak_password', problem, { fields: { newPassword: problem } });
+    assertStrongPassword(ctx, body.newPassword, { email: user.email, name: user.name }, 'newPassword');
 
     const passwordHash = await hashPassword(body.newPassword, config.password.argon, ctx.keys.pepper);
     db.tx(() => {
@@ -78,7 +88,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
       revokeAllSessions(ctx, user.id, 'password_changed', auth.session.id);
     });
     ctx.audit({ event: user.password_hash ? 'password_changed' : 'password_set', userId: user.id, sessionId: auth.session.id, ...meta });
-    ctx.mail(mails.passwordChanged(user.email));
+    ctx.mail(mails.passwordChanged(user));
     return reply.code(204).send();
   });
 
@@ -89,11 +99,11 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
     const user = findUserById(ctx, auth.userId)!;
     const meta = metaOf(req);
     await assertReauthenticated(auth, user, body.currentPassword, meta);
-    if (body.newEmail === user.email) throw new ApiError(400, 'invalid_request', 'That is already your email address.');
+    if (body.newEmail === user.email) throw new ApiError(400, 'invalid_request', 'error.sameEmail');
     // Same answer whether or not the address is free; a code only goes out when it is.
     if (!findUserByEmail(ctx, body.newEmail)) {
       const issued = issueCode(ctx, user.id, 'change_email', body.newEmail);
-      if (issued) ctx.mail(mails.changeEmail(body.newEmail, issued.code, issued.minutes));
+      if (issued) ctx.mail(mails.changeEmail({ email: body.newEmail, locale: user.locale }, issued.code, issued.minutes));
     }
     ctx.audit({ event: 'email_change_requested', userId: user.id, sessionId: auth.session.id, ...meta });
     return reply.code(202).send({ status: 'verification_required' });
@@ -104,7 +114,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
     const body = parse(z.object({ code: z.string().trim().min(4).max(16) }), req.body);
     const user = findUserById(ctx, auth.userId)!;
     const result = redeemCode(ctx, user.id, 'change_email', body.code);
-    const invalid = new ApiError(400, 'invalid_code', 'That code is not right or has expired. Request a new one and try again.');
+    const invalid = new ApiError(400, 'invalid_code', 'error.invalidCode');
     if (!result.ok || !result.newEmail) throw invalid;
     if (findUserByEmail(ctx, result.newEmail)) throw invalid;
 
@@ -113,7 +123,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
       revokeAllSessions(ctx, user.id, 'email_changed', auth.session.id);
     });
     ctx.audit({ event: 'email_changed', userId: user.id, sessionId: auth.session.id, ...metaOf(req) });
-    ctx.mail(mails.emailChanged(user.email, result.newEmail));
+    ctx.mail(mails.emailChanged(user, result.newEmail));
     return { user: toAccountUser(ctx, findUserById(ctx, user.id)!) };
   });
 
@@ -123,6 +133,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.get('/v1/account/sessions', async (req) => {
     const auth = await requireAuth(ctx, req);
     const now = ctx.now();
+    const locale = requestLocale(req);
     const rows = db.all<SessionRow>(
       'SELECT * FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND idle_expires_at > ? AND absolute_expires_at > ? ORDER BY last_used_at DESC',
       auth.userId,
@@ -132,7 +143,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
     const sessions: SessionInfo[] = rows.map((s) => ({
       id: s.id,
       current: s.id === auth.session.id,
-      deviceName: s.device_name || describeAgent(s.user_agent) || 'Unknown device',
+      deviceName: s.device_name || describeAgent(s.user_agent, locale) || t(locale, 'device.unknown'),
       platform: s.platform === 'web' || s.platform === 'ios' || s.platform === 'android' ? s.platform : 'unknown',
       authMethod: s.auth_method,
       createdAt: new Date(s.created_at).toISOString(),
@@ -146,7 +157,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
     const auth = await requireAuth(ctx, req);
     const { id } = parse(z.object({ id: z.uuid() }), req.params);
     const session = db.get<{ id: string }>('SELECT id FROM sessions WHERE id = ? AND user_id = ?', id, auth.userId);
-    if (!session) throw notFound('That device is not signed in.');
+    if (!session) throw notFound('error.deviceNotSignedIn');
     if (revokeSession(ctx, id, 'revoked_by_user')) {
       ctx.audit({ event: 'session_revoked', userId: auth.userId, sessionId: auth.session.id, ...metaOf(req), detail: { revoked: id } });
     }
@@ -166,11 +177,12 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
       'SELECT at, event, ip, user_agent, detail FROM audit_log WHERE user_id = ? ORDER BY at DESC, id DESC LIMIT 100',
       auth.userId,
     );
+    const locale = requestLocale(req);
     const events: ActivityEvent[] = rows.map((r) => ({
       at: new Date(r.at).toISOString(),
-      event: EVENT_LABELS[r.event] ?? r.event,
+      event: eventLabel(locale, r.event),
       ip: r.ip ?? undefined,
-      device: describeAgent(r.user_agent ?? '') || undefined,
+      device: describeAgent(r.user_agent ?? '', locale) || undefined,
       detail: r.detail ? (JSON.parse(r.detail) as Record<string, unknown>) : undefined,
     }));
     return { events };
@@ -193,7 +205,7 @@ export function accountRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.post('/v1/account/delete', { config: { rateLimit: { max: 6, timeWindow: 3_600_000 } } }, async (req, reply) => {
     const auth = await requireAuth(ctx, req);
-    const body = parse(z.object({ confirm: z.literal('DELETE', 'Type DELETE to confirm.'), currentPassword: Password.optional() }), req.body);
+    const body = parse(z.object({ confirm: z.literal('DELETE', 'field.typeDelete'), currentPassword: Password.optional() }), req.body);
     void body.confirm;
     const user = findUserById(ctx, auth.userId)!;
     const meta = metaOf(req);
@@ -218,5 +230,5 @@ export function deleteAccount(ctx: Ctx, user: UserRow, by: { ip?: string; userAg
   clearLoginFailures(ctx, user.email);
   removeUserFiles(ctx, user.id);
   ctx.hub.notify(user.id);
-  if (by.actor !== 'system') ctx.mail(mails.accountDeleted(user.email));
+  if (by.actor !== 'system') ctx.mail(mails.accountDeleted(user));
 }
