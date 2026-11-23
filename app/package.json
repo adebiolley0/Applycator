@@ -10,6 +10,7 @@
     "test": "vitest run",
     "e2e": "node e2e/smoke.mjs && node e2e/sync.mjs && node e2e/a11y.mjs",
     "a11y": "node e2e/a11y.mjs",
+    "i18n:scan": "node scripts/i18n-scan.mjs",
     "icons": "node scripts/make-icons.mjs",
     "android:sync": "npm run build && cap sync android",
     "ios:sync": "npm run build && cap sync ios",

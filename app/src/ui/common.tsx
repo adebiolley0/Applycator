@@ -31,18 +31,24 @@ export const DockActionContext = createContext<(action: PrimaryAction | null) =>
 
 export function PrimaryButton({ action, className, compact }: { action: PrimaryAction; className: string; compact?: boolean }) {
   const Glyph = action.icon ?? Plus;
+  const visible = compact ? (action.short ?? action.label) : action.label;
+  // What is read out must contain what is shown ("New" → "New application"). Where a language's
+  // short word is not part of the long name (German "Neu" / "Neue Bewerbung"), say both.
+  const words = (s: string) => s.toLocaleLowerCase().split(/\s+/);
+  const shown = words(visible);
+  const name = shown.every((w) => words(action.label).includes(w)) ? action.label : `${visible}: ${action.label}`;
   const content = (
     <>
       <Glyph {...ICON_SMALL} aria-hidden />
-      {compact ? (action.short ?? action.label) : action.label}
+      <span className={compact ? 'dock-action-text' : undefined}>{visible}</span>
     </>
   );
   return action.to ? (
-    <Link className={className} to={action.to} aria-label={action.label}>
+    <Link className={className} to={action.to} aria-label={name}>
       {content}
     </Link>
   ) : (
-    <button className={className} onClick={action.onClick} aria-label={action.label}>
+    <button className={className} onClick={action.onClick} aria-label={name}>
       {content}
     </button>
   );

@@ -89,15 +89,15 @@ function Dock({ action }: { action: PrimaryAction | null }) {
     <nav className="dock" aria-label={t('common.mainNav')}>
       <NavLink to="/" end className={link}>
         <Briefcase {...ICON} aria-hidden />
-        {t('common.applications')}
+        <span className="dock-label">{t('common.applications')}</span>
       </NavLink>
       <NavLink to="/vault" className={link}>
         <Archive {...ICON} aria-hidden />
-        {t('common.vault')}
+        <span className="dock-label">{t('common.vault')}</span>
       </NavLink>
       <NavLink to="/settings" className={link}>
         <Settings {...ICON} aria-hidden />
-        {t('common.settings')}
+        <span className="dock-label">{t('common.settings')}</span>
       </NavLink>
       {action && <PrimaryButton action={action} className="dock-action" compact />}
     </nav>

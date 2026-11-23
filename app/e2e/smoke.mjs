@@ -321,11 +321,10 @@ try {
     });
   });
   await page.goto(`${base}#/settings`);
-  await page.getByLabel('Use AI features').click();
+  // Pasting a Claude API key is all it takes: AI turns on, with Claude Haiku at low effort.
+  await page.getByLabel('Claude API key').fill('sk-ant-e2e');
+  await page.getByLabel('Claude API key').press('Tab');
   await page.getByLabel('Use AI features', { exact: true }).and(page.locator(':checked')).waitFor();
-  await page.getByLabel('Anthropic (Claude) API key').fill('sk-ant-e2e');
-  await page.getByLabel('Model').click();
-  await page.waitForTimeout(900);
   await page.getByRole('button', { name: 'Test connection' }).click();
   await page.getByText('Connected. Model: claude-haiku-5-5.').waitFor();
   await page.getByText(/This month on this device: 1 AI request/).waitFor();

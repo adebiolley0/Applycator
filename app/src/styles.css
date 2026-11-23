@@ -365,6 +365,11 @@ svg {
   letter-spacing: 0.01em;
   position: relative;
 }
+.dock-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .dock-link.active {
   color: var(--ink);
 }
@@ -1219,7 +1224,8 @@ label.check-row {
 .pipeline {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(84px, 1fr);
+  /* Each stage as wide as its name needs: German and French names run long. */
+  grid-auto-columns: minmax(max-content, 1fr);
   gap: 0;
   margin: 0 calc(-1 * var(--gutter)) 18px;
   padding: 0 var(--gutter);
@@ -2395,5 +2401,36 @@ label.check-row {
     z-index: 1;
     padding: 11px 0;
     margin: -11px 0;
+  }
+}
+
+/* Small phones: the dock's main action shows its icon only, so the place names keep their room
+   (German "Einstellungen", "Bewerbungen"). Its full name stays in aria-label. */
+@media (max-width: 380px) {
+  .dock-action .dock-action-text {
+    display: none;
+  }
+  .dock-action {
+    padding: 0 16px;
+  }
+  /* The view switch keeps its words and drops its icons. */
+  .segmented .tab svg {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Disclosures ("Advanced") are tapped like buttons. */
+  summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  /* Rows of tags with a remove cross: enough space between rows for each cross's touch area. */
+  .evidence {
+    row-gap: 16px;
+  }
+  .auth-foot a {
+    padding: 12px 0;
   }
 }
