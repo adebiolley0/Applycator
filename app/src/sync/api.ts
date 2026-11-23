@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { ApiErrorBody, ApiErrorCode, AuthResponse, Platform, TokenTransport } from '../../../shared/protocol';
+import { getLocale, t } from '../i18n';
 
 /** The server answered, but with an error. `message` is safe to show. */
 export class ApiError extends Error {
@@ -24,7 +25,7 @@ export class ApiError extends Error {
 /** The server could not be reached at all (no connection, wrong address, server not running). */
 export class OfflineError extends Error {
   constructor(cause?: unknown) {
-    super('Could not reach the server. Check your connection.');
+    super(t('errors.offline'));
     this.name = 'OfflineError';
     this.cause = cause;
   }
@@ -33,7 +34,7 @@ export class OfflineError extends Error {
 /** The app was built without a server address and none was entered. */
 export class NoServerError extends Error {
   constructor() {
-    super('No server address is set.');
+    super(t('errors.noServer'));
     this.name = 'NoServerError';
   }
 }
@@ -170,7 +171,8 @@ async function send(method: string, path: string, init: { body?: BodyInit | null
       method,
       body: init.body,
       signal: init.signal,
-      headers: { 'x-applycator-client': platform(), ...init.headers },
+      // The server answers (errors, emails it sends) in the language the app is shown in.
+      headers: { 'x-applycator-client': platform(), 'accept-language': getLocale(), ...init.headers },
       // Only the browser build uses the cookie; the apps send their token explicitly.
       credentials: options.tokenStore.transport === 'cookie' ? 'include' : 'omit',
       cache: 'no-store',
@@ -190,7 +192,7 @@ async function failure(res: Response): Promise<ApiError> {
 export function refreshTokens(): Promise<void> {
   refreshing ??= (async () => {
     const stored = await options.tokenStore.load();
-    if (options.tokenStore.transport === 'body' && !stored) throw new ApiError(401, { code: 'session_expired', message: 'Your session has ended. Sign in again.' });
+    if (options.tokenStore.transport === 'body' && !stored) throw new ApiError(401, { code: 'session_expired', message: t('errors.sessionEnded') });
     const res = await send('POST', '/v1/auth/refresh', {
       body: JSON.stringify(stored ? { refreshToken: stored } : {}),
       headers: { 'content-type': 'application/json' },

@@ -1,0 +1,30 @@
+import type { Translation } from '../../../../../shared/i18n/check.ts';
+import type en from '../en/common.ts';
+
+export default {
+  applications: 'Candidature',
+  vault: 'Cassaforte',
+  search: 'Cerca',
+  insights: 'Statistiche',
+  settings: 'Impostazioni',
+  mainNav: 'Navigazione principale',
+  yourAccount: 'Il tuo account',
+  localOnlyHint: 'Solo su questo dispositivo. Accedi per tenere i tuoi dati al sicuro e allineati ovunque.',
+  signIn: 'Accedi',
+  signedOutBanner: 'Sei uscito dall’account su questo dispositivo.',
+  changesWaiting: { one: '{count} modifica in attesa di caricamento.', other: '{count} modifiche in attesa di caricamento.' },
+  signInAgain: 'Accedi di nuovo',
+  syncOff: 'Sincronizzazione disattivata',
+  syncing: 'Sincronizzazione…',
+  inSync: 'Sincronizzato',
+  offline: 'Non connesso',
+  syncProblem: 'Errore di sincronizzazione',
+  waiting: { one: '{count} in attesa', other: '{count} in attesa' },
+  back: 'Indietro',
+  close: 'Chiudi',
+  cancel: 'Annulla',
+  confirm: 'Conferma',
+  language: 'Lingua',
+  languageAuto: 'Come questo dispositivo ({language})',
+  signInHint: '<link>Accedi</link> per tenere i tuoi dati allineati su tutti i tuoi dispositivi.',
+} satisfies Translation<typeof en>;

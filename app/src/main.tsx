@@ -4,6 +4,7 @@ import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import '@fontsource-variable/instrument-sans/wght.css';
 import { App } from './App';
+import { initI18n, useLocale } from './i18n';
 import { db } from './db';
 import { watchForReminderChanges } from './notify';
 import { initSession } from './sync/session';
@@ -21,8 +22,17 @@ initSession();
 watchForReminderChanges();
 registerServiceWorker();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+/** A change of language re-renders the whole app, so every text is looked up again. */
+function Localized() {
+  const locale = useLocale();
+  return <App key={locale} />;
+}
+
+// The language is known before the first screen is drawn, so nothing flashes in English.
+void initI18n().finally(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <Localized />
+    </StrictMode>,
+  ),
 );

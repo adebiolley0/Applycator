@@ -18,6 +18,7 @@ import { AuthCallbackPage, ForgotPasswordPage, PrivacyPage, SignInPage, SignUpPa
 import { BrandMark, Wordmark } from './ui/Brand';
 import { ConfirmHost, DockActionContext, ICON, PrimaryButton, ToastHost, type PrimaryAction } from './ui/common';
 import { SyncChip } from './ui/SyncChip';
+import { t } from './i18n';
 
 const HOME_SCREENS = ['/', '/vault', '/settings'];
 
@@ -25,31 +26,31 @@ function Sidebar({ session }: { session: Session }) {
   const active = useLiveQuery(async () => (await db.applications.toArray()).filter((a) => !['accepted', 'rejected', 'withdrawn', 'ghosted', 'closed'].includes(a.status)).length, [], 0);
   const link = ({ isActive }: { isActive: boolean }) => `side-link${isActive ? ' active' : ''}`;
   return (
-    <nav className="sidebar" aria-label="Main">
+    <nav className="sidebar" aria-label={t('common.mainNav')}>
       <Link to="/" className="sidebar-brand">
         <BrandMark size={30} />
         <Wordmark />
       </Link>
       <NavLink to="/" end className={link}>
         <Briefcase {...ICON} aria-hidden />
-        Applications
+        {t('common.applications')}
         {active > 0 && <span className="tab-count">{active}</span>}
       </NavLink>
       <NavLink to="/vault" className={link}>
         <Archive {...ICON} aria-hidden />
-        Vault
+        {t('common.vault')}
       </NavLink>
       <NavLink to="/search" className={link}>
         <Search {...ICON} aria-hidden />
-        Search
+        {t('common.search')}
       </NavLink>
       <NavLink to="/insights" className={link}>
         <ChartNoAxesColumn {...ICON} aria-hidden />
-        Insights
+        {t('common.insights')}
       </NavLink>
       <NavLink to="/settings" className={link}>
         <Settings {...ICON} aria-hidden />
-        Settings
+        {t('common.settings')}
       </NavLink>
       <div className="sidebar-foot">
         {session.status === 'signedIn' || session.status === 'expired' ? (
@@ -61,7 +62,7 @@ function Sidebar({ session }: { session: Session }) {
               </span>
               <span className="grow">
                 <span className="truncate small" style={{ display: 'block', fontWeight: 600 }}>
-                  {session.user.name || 'Your account'}
+                  {session.user.name || t('common.yourAccount')}
                 </span>
                 <span className="truncate small muted" style={{ display: 'block' }}>
                   {session.user.email}
@@ -71,9 +72,9 @@ function Sidebar({ session }: { session: Session }) {
           </>
         ) : (
           <>
-            <span className="small muted">Only on this device. Sign in to keep your data safe and in step everywhere.</span>
+            <span className="small muted">{t('common.localOnlyHint')}</span>
             <Link to="/signin" className="btn btn-small">
-              Sign in
+              {t('common.signIn')}
             </Link>
           </>
         )}
@@ -85,18 +86,18 @@ function Sidebar({ session }: { session: Session }) {
 function Dock({ action }: { action: PrimaryAction | null }) {
   const link = ({ isActive }: { isActive: boolean }) => `dock-link${isActive ? ' active' : ''}`;
   return (
-    <nav className="dock" aria-label="Main">
+    <nav className="dock" aria-label={t('common.mainNav')}>
       <NavLink to="/" end className={link}>
         <Briefcase {...ICON} aria-hidden />
-        Applications
+        {t('common.applications')}
       </NavLink>
       <NavLink to="/vault" className={link}>
         <Archive {...ICON} aria-hidden />
-        Vault
+        {t('common.vault')}
       </NavLink>
       <NavLink to="/settings" className={link}>
         <Settings {...ICON} aria-hidden />
-        Settings
+        {t('common.settings')}
       </NavLink>
       {action && <PrimaryButton action={action} className="dock-action" compact />}
     </nav>
@@ -110,10 +111,11 @@ function SessionBanner({ session }: { session: Session }) {
   return (
     <div className="banner" role="status">
       <span>
-        You are signed out on this device.{pending > 0 ? ` ${pending} change${pending === 1 ? ' is' : 's are'} waiting to be uploaded.` : ''}
+        {t('common.signedOutBanner')}
+        {pending > 0 ? ` ${t('common.changesWaiting', { count: pending })}` : ''}
       </span>
       <Link to="/signin" className="link-btn">
-        Sign in again
+        {t('common.signInAgain')}
       </Link>
     </div>
   );

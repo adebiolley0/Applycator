@@ -1,7 +1,10 @@
+/** The product's name: the same in every language. */
+const NAME = 'Applycator';
+
 /** The Applycator mark: a serif A on an ink tile, underlined with the highlighter. */
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Applycator">
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 64 64" role="img" aria-label={NAME}>
       <rect width="64" height="64" rx="15" fill="var(--ink)" />
       <text x="32" y="45" textAnchor="middle" fontFamily="'Instrument Serif', Georgia, serif" fontSize="48" fill="var(--on-ink)">
         A
@@ -12,7 +15,7 @@ export function BrandMark({ size = 34 }: { size?: number }) {
 }
 
 export function Wordmark() {
-  return <span className="wordmark">Applycator</span>;
+  return <span className="wordmark">{NAME}</span>;
 }
 
 /** Google's "G", as their sign-in branding rules require it: unmodified, in its own colours. */

@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import type { Profile } from './types';
 import { slugify } from './domain';
+import { formatTag } from '../i18n';
 
 export interface LetterData {
   profile: Profile;
@@ -11,7 +12,7 @@ export interface LetterData {
 }
 
 const contactLine = (p: Profile) => [p.email, p.phone, p.address, p.links].filter(Boolean).join('  ·  ');
-const dateLine = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const dateLine = (d: Date) => d.toLocaleDateString(formatTag(), { day: 'numeric', month: 'long', year: 'numeric' });
 const paragraphs = (body: string) =>
   body
     .split(/\n{2,}/)

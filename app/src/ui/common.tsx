@@ -6,6 +6,7 @@ import { db, getSettings } from '../db';
 import type { Company, Settings, Status } from '../core/types';
 import { DEFAULT_SETTINGS } from '../core/templates';
 import { statusLabel } from '../core/domain';
+import { t } from '../i18n';
 
 export const ICON = { size: 20, strokeWidth: 1.75 } as const;
 export const ICON_SMALL = { size: 16, strokeWidth: 2 } as const;
@@ -74,7 +75,7 @@ export function TopBar(props: {
     <header className={`topbar${props.home ? ' is-home' : ''}`}>
       <div className={`topbar-inner${props.width ? ` w-${props.width}` : ''}`}>
         {props.back && (
-          <button className="icon-btn" aria-label="Back" onClick={() => (typeof props.back === 'string' ? navigate(props.back) : navigate(-1))}>
+          <button className="icon-btn" aria-label={t('common.back')} onClick={() => (typeof props.back === 'string' ? navigate(props.back) : navigate(-1))}>
             <ChevronLeft size={24} strokeWidth={1.75} />
           </button>
         )}
@@ -149,7 +150,7 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
       >
         <div className="sheet-head">
           <h2 id={titleId}>{props.title}</h2>
-          <button className="icon-btn" aria-label="Close" onClick={props.onClose}>
+          <button className="icon-btn" aria-label={t('common.close')} onClick={props.onClose}>
             <X {...ICON} />
           </button>
         </div>
@@ -201,10 +202,10 @@ export function ConfirmHost() {
       <div className="row" style={{ marginTop: 14 }}>
         {/* Enter must never destroy something by accident: a dangerous question starts on Cancel. */}
         <button className="btn grow" autoFocus={Boolean(request.danger)} onClick={() => answer(false)}>
-          {request.cancelLabel ?? 'Cancel'}
+          {request.cancelLabel ?? t('common.cancel')}
         </button>
         <button className={`btn grow ${request.danger ? 'btn-danger' : 'btn-primary'}`} autoFocus={!request.danger} onClick={() => answer(true)}>
-          {request.confirmLabel ?? 'Confirm'}
+          {request.confirmLabel ?? t('common.confirm')}
         </button>
       </div>
     </Sheet>

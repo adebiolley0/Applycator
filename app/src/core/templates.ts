@@ -1,6 +1,9 @@
 import type { EmailTemplate, Settings } from './types';
 import { DEFAULT_AI_SETTINGS } from '../ai/defaults';
 
+/** The starting email templates, in the language the app is shown in. */
+export const defaultTemplates = (): EmailTemplate[] => DEFAULT_TEMPLATES;
+
 export const DEFAULT_TEMPLATES: EmailTemplate[] = [
   {
     id: 'follow-up',
@@ -86,7 +89,10 @@ export const DEFAULT_SETTINGS: Settings = {
   profile: { name: '', email: '', phone: '', address: '', links: '' },
   followUpDays: [7, 14],
   ghostDays: 30,
-  templates: DEFAULT_TEMPLATES,
+  // Read each time it is used, so the templates come in the language the app is shown in.
+  get templates() {
+    return defaultTemplates();
+  },
   ai: DEFAULT_AI_SETTINGS,
 };
 

@@ -137,6 +137,11 @@ export interface AccountUser {
   hasPassword: boolean;
   google: { linked: boolean; email?: string };
   createdAt: string;
+  /**
+   * The language for emails and server messages: one of shared/i18n/locales.ts. Set from the
+   * request's Accept-Language at sign-up, and by the app (PATCH /v1/account) when it changes.
+   */
+  locale: string;
 }
 
 export interface AuthResponse {

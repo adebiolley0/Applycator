@@ -1,0 +1,30 @@
+import type { Translation } from '../../../../../shared/i18n/check.ts';
+import type en from '../en/common.ts';
+
+export default {
+  applications: 'Candidaturas',
+  vault: 'Bóveda',
+  search: 'Buscar',
+  insights: 'Estadísticas',
+  settings: 'Ajustes',
+  mainNav: 'Navegación principal',
+  yourAccount: 'Tu cuenta',
+  localOnlyHint: 'Solo en este dispositivo. Inicia sesión para mantener tus datos seguros y al día en todas partes.',
+  signIn: 'Iniciar sesión',
+  signedOutBanner: 'Se ha cerrado la sesión en este dispositivo.',
+  changesWaiting: { one: '{count} cambio pendiente de subir.', other: '{count} cambios pendientes de subir.' },
+  signInAgain: 'Volver a iniciar sesión',
+  syncOff: 'La sincronización está desactivada',
+  syncing: 'Sincronizando…',
+  inSync: 'Sincronizado',
+  offline: 'Sin conexión',
+  syncProblem: 'Error de sincronización',
+  waiting: { one: '{count} pendiente', other: '{count} pendientes' },
+  back: 'Atrás',
+  close: 'Cerrar',
+  cancel: 'Cancelar',
+  confirm: 'Confirmar',
+  language: 'Idioma',
+  languageAuto: 'Igual que este dispositivo ({language})',
+  signInHint: '<link>Inicia sesión</link> para mantener tus datos al día en todos tus dispositivos.',
+} satisfies Translation<typeof en>;

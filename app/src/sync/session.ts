@@ -5,6 +5,7 @@ import { uid } from '../core/domain';
 import { ApiError, adoptTokens, api, configureApi, currentRefreshToken, forgetTokens, platform, tokenTransport } from './api';
 import { SYNC_STATUS_KEY, flushNow, queueEverything, resetSyncState, startSync, stopSync, type SyncStatus } from './engine';
 import { markAsRemote } from './tracking';
+import { getLocale, onLocaleChange } from '../i18n';
 import { SYNC_COLLECTIONS } from '../../../shared/protocol';
 
 /** The account this device is connected to. Kept in the device-only part of the database. */
@@ -48,12 +49,27 @@ async function markExpired(): Promise<void> {
 /** Call once at start-up. */
 export function initSession(): void {
   configureApi({ onSessionExpired: () => void markExpired() });
+  onLocaleChange(() => void tellServerLocale());
 }
 
 /** Starts or stops syncing to follow the session (called by the app shell whenever the session changes). */
 export function followSession(session: Session): void {
-  if (session.status === 'signedIn') startSync();
-  else if (session.status !== 'loading') stopSync();
+  if (session.status === 'signedIn') {
+    startSync();
+    void tellServerLocale();
+  } else if (session.status !== 'loading') stopSync();
+}
+
+/** The server writes emails in the account's language: keep it the same as the app's. */
+async function tellServerLocale(): Promise<void> {
+  const account = await getLocal<StoredAccount>(ACCOUNT_KEY);
+  if (!account || account.needsSignIn || account.user.locale === getLocale()) return;
+  try {
+    const { user } = await api<{ user: AccountUser }>('PATCH', '/v1/account', { body: { locale: getLocale() } });
+    await rememberUser(user);
+  } catch {
+    // Offline or signed out: tried again at the next start or change.
+  }
 }
 
 export async function deviceInfo(): Promise<DeviceInfo> {

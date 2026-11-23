@@ -1,4 +1,5 @@
 import type { DocKind, EntryType, RequirementKind, Status, SubmitKind, SubmitStatus } from './types';
+import { formatTag } from '../i18n';
 
 export const STATUSES: { id: Status; label: string; closed: boolean }[] = [
   { id: 'saved', label: 'Saved', closed: false },
@@ -67,6 +68,13 @@ export const INTERVIEW_TYPES = [
   'Reference check',
   'Other',
 ];
+
+/**
+ * The interview type as shown to the person. Interviews store the English name of their type
+ * (it is data, shared between devices that may use different languages); this translates it.
+ * A type the person typed in themselves is shown as typed.
+ */
+export const interviewTypeLabel = (type: string): string => type;
 
 export interface FieldDef {
   key: string;
@@ -203,9 +211,9 @@ export function fmtDate(iso?: string, withTime = false): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = d.toLocaleDateString(formatTag(), { day: 'numeric', month: 'short', year: 'numeric' });
   if (!withTime) return date;
-  return `${date}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${date}, ${d.toLocaleTimeString(formatTag(), { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 /** Whole days from a to b (b − a), comparing calendar days in local time. */

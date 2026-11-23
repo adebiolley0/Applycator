@@ -1,0 +1,30 @@
+import type { Translation } from '../../../../../shared/i18n/check.ts';
+import type en from '../en/common.ts';
+
+export default {
+  applications: 'Sollicitaties',
+  vault: 'Kluis',
+  search: 'Zoeken',
+  insights: 'Inzichten',
+  settings: 'Instellingen',
+  mainNav: 'Hoofdnavigatie',
+  yourAccount: 'Je account',
+  localOnlyHint: 'Alleen op dit apparaat. Log in om je gegevens veilig en overal gelijk te houden.',
+  signIn: 'Inloggen',
+  signedOutBanner: 'Je bent op dit apparaat uitgelogd.',
+  changesWaiting: { one: '{count} wijziging wacht om te worden geüpload.', other: '{count} wijzigingen wachten om te worden geüpload.' },
+  signInAgain: 'Opnieuw inloggen',
+  syncOff: 'Synchroniseren staat uit',
+  syncing: 'Synchroniseren…',
+  inSync: 'Gesynchroniseerd',
+  offline: 'Offline',
+  syncProblem: 'Synchronisatieprobleem',
+  waiting: { one: '{count} in de wachtrij', other: '{count} in de wachtrij' },
+  back: 'Terug',
+  close: 'Sluiten',
+  cancel: 'Annuleren',
+  confirm: 'Bevestigen',
+  language: 'Taal',
+  languageAuto: 'Zelfde als dit apparaat ({language})',
+  signInHint: '<link>Log in</link> om je gegevens op al je apparaten gelijk te houden.',
+} satisfies Translation<typeof en>;
