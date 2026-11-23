@@ -6,6 +6,7 @@ import type { Application, Contact, Note, Resource, Task, TimelineEvent } from '
 import { fmtDate, nowIso, uid } from '../core/domain';
 import { saveOrShare } from '../core/export';
 import { AutoTextarea, Empty, ICON, ICON_SMALL, Sheet, TextArea, TextInput, confirmDialog, toast, useDraft } from './common';
+import { t } from '../i18n';
 
 export function TasksTab({ app }: { app: Application }) {
   const tasks = useLiveQuery(() => db.tasks.where('applicationId').equals(app.id).toArray(), [app.id], [] as Task[]);
@@ -22,33 +23,33 @@ export function TasksTab({ app }: { app: Application }) {
 
   return (
     <div>
-      <input value={text} placeholder="e.g. Ask Alex for a referral" aria-label="New task" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+      <input value={text} placeholder={t('appMisc.newTaskPlaceholder')} aria-label={t('appMisc.newTaskLabel')} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
       <div className="row" style={{ marginTop: 8, marginBottom: 16 }}>
-        <input className="grow" type="date" aria-label="Due date" value={due} onChange={(e) => setDue(e.target.value)} />
+        <input className="grow" type="date" aria-label={t('appMisc.dueDate')} value={due} onChange={(e) => setDue(e.target.value)} />
         <button className="btn btn-primary" onClick={add} disabled={!text.trim()}>
           <Plus {...ICON_SMALL} aria-hidden />
-          Add task
+          {t('appMisc.addTask')}
         </button>
       </div>
       {tasks.length === 0 && (
-        <Empty icon={ListTodo} title="No tasks">
-          Your own to-dos for this application, with optional due dates.
+        <Empty icon={ListTodo} title={t('appMisc.tasksEmptyTitle')}>
+          {t('appMisc.tasksEmptyBody')}
         </Empty>
       )}
       {sorted.length > 0 && (
         <div className="group">
-          {sorted.map((t) => (
-            <div key={t.id} className="group-row" style={{ alignItems: 'flex-start' }}>
-              <input type="checkbox" checked={t.done} aria-label={t.text} onChange={() => db.tasks.update(t.id, { done: !t.done })} style={{ marginTop: 3 }} />
-              <span className={`grow ${t.done ? 'done' : ''}`} style={t.done ? { textDecoration: 'line-through', color: 'var(--ink-3)' } : undefined}>
-                {t.text}
-                {t.due && (
+          {sorted.map((task) => (
+            <div key={task.id} className="group-row" style={{ alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={task.done} aria-label={task.text} onChange={() => db.tasks.update(task.id, { done: !task.done })} style={{ marginTop: 3 }} />
+              <span className={`grow ${task.done ? 'done' : ''}`} style={task.done ? { textDecoration: 'line-through', color: 'var(--ink-3)' } : undefined}>
+                {task.text}
+                {task.due && (
                   <span className="card-meta" style={{ display: 'block' }}>
-                    Due {fmtDate(t.due)}
+                    {t('appMisc.due', { date: fmtDate(task.due) })}
                   </span>
                 )}
               </span>
-              <button className="icon-btn small" aria-label="Delete task" onClick={() => db.tasks.delete(t.id)}>
+              <button className="icon-btn small" aria-label={t('appMisc.deleteTask')} onClick={() => db.tasks.delete(task.id)}>
                 <X {...ICON_SMALL} />
               </button>
             </div>
@@ -72,11 +73,11 @@ export function NotesTab({ app }: { app: Application }) {
 
   return (
     <div>
-      <AutoTextarea value={text} onChange={setText} minRows={3} placeholder="Write a note…" ariaLabel="New note" />
+      <AutoTextarea value={text} onChange={setText} minRows={3} placeholder={t('appMisc.notePlaceholder')} ariaLabel={t('appMisc.newNoteLabel')} />
       <button className="btn btn-primary btn-block" style={{ margin: '8px 0 16px' }} onClick={add} disabled={!text.trim()}>
-        Add note
+        {t('appMisc.addNote')}
       </button>
-      {notes.length === 0 && <Empty icon={NotebookPen} title="No notes yet" />}
+      {notes.length === 0 && <Empty icon={NotebookPen} title={t('appMisc.notesEmptyTitle')} />}
       <div className="list">
         {sorted.map((n) => (
           <div key={n.id} className="card">
@@ -86,9 +87,9 @@ export function NotesTab({ app }: { app: Application }) {
               </span>
               <button
                 className="icon-btn small"
-                aria-label="Delete note"
+                aria-label={t('appMisc.deleteNote')}
                 onClick={async () => {
-                  if (await confirmDialog({ title: 'Delete this note?', confirmLabel: 'Delete', danger: true })) await db.notes.delete(n.id);
+                  if (await confirmDialog({ title: t('appMisc.deleteNoteTitle'), confirmLabel: t('appMisc.delete'), danger: true })) await db.notes.delete(n.id);
                 }}
               >
                 <Trash2 {...ICON_SMALL} />
@@ -119,8 +120,8 @@ export function PeopleTab({ app }: { app: Application }) {
   return (
     <div>
       {contacts.length === 0 && (
-        <Empty icon={UserRound} title="No contacts yet">
-          Recruiters, hiring managers, people who referred you. Contacts are shared across this company’s applications.
+        <Empty icon={UserRound} title={t('appMisc.peopleEmptyTitle')}>
+          {t('appMisc.peopleEmptyBody')}
         </Empty>
       )}
       {contacts.length > 0 && (
@@ -132,7 +133,7 @@ export function PeopleTab({ app }: { app: Application }) {
               </span>
               <span className="grow">
                 <span className="card-title" style={{ display: 'block' }}>
-                  {c.name || 'Unnamed'}
+                  {c.name || t('appMisc.unnamed')}
                 </span>
                 <span className="card-meta" style={{ display: 'block' }}>
                   {[c.role, c.email].filter(Boolean).join(' · ')}
@@ -145,7 +146,7 @@ export function PeopleTab({ app }: { app: Application }) {
       )}
       <button className="btn btn-block" style={{ marginTop: 12 }} onClick={() => setEditing(blankContact(app))}>
         <Plus {...ICON_SMALL} aria-hidden />
-        Add contact
+        {t('appMisc.addContact')}
       </button>
       {editing && <ContactSheet key={editing.id} initial={editing} isNew={!contacts.some((c) => c.id === editing.id)} onClose={() => setEditing(undefined)} />}
     </div>
@@ -155,12 +156,12 @@ export function PeopleTab({ app }: { app: Application }) {
 function ContactSheet(props: { initial: Contact; isNew: boolean; onClose: () => void }) {
   const [c, patch] = useDraft(props.initial);
   return (
-    <Sheet title={props.isNew ? 'Add contact' : 'Contact'} onClose={props.onClose}>
-      <TextInput label="Name" value={c.name} onChange={(name) => patch({ name })} autoFocus={props.isNew} />
-      <TextInput label="Role" value={c.role} onChange={(role) => patch({ role })} placeholder="Recruiter, hiring manager…" />
-      <TextInput label="Email" type="email" value={c.email} onChange={(email) => patch({ email })} />
-      <TextInput label="LinkedIn" type="url" value={c.linkedin} onChange={(linkedin) => patch({ linkedin })} />
-      <TextArea label="Notes" value={c.notes} onChange={(notes) => patch({ notes })} />
+    <Sheet title={props.isNew ? t('appMisc.addContact') : t('appMisc.contact')} onClose={props.onClose}>
+      <TextInput label={t('appMisc.name')} value={c.name} onChange={(name) => patch({ name })} autoFocus={props.isNew} />
+      <TextInput label={t('appMisc.role')} value={c.role} onChange={(role) => patch({ role })} placeholder={t('appMisc.rolePlaceholder')} />
+      <TextInput label={t('appMisc.email')} type="email" value={c.email} onChange={(email) => patch({ email })} />
+      <TextInput label="LinkedIn" type="url" value={c.linkedin} onChange={(linkedin) => patch({ linkedin })} /* i18n-ignore: brand name */ />
+      <TextArea label={t('appMisc.notes')} value={c.notes} onChange={(notes) => patch({ notes })} />
       <div className="row">
         <button
           className="btn btn-primary grow"
@@ -170,18 +171,18 @@ function ContactSheet(props: { initial: Contact; isNew: boolean; onClose: () => 
             props.onClose();
           }}
         >
-          Save
+          {t('appMisc.save')}
         </button>
         {!props.isNew && (
           <button
             className="btn btn-danger"
             onClick={async () => {
-              if (!(await confirmDialog({ title: 'Delete this contact?', confirmLabel: 'Delete', danger: true }))) return;
+              if (!(await confirmDialog({ title: t('appMisc.deleteContactTitle'), confirmLabel: t('appMisc.delete'), danger: true }))) return;
               await db.contacts.delete(c.id);
               props.onClose();
             }}
           >
-            Delete
+            {t('appMisc.delete')}
           </button>
         )}
       </div>
@@ -212,8 +213,8 @@ export function ResourcesTab({ app }: { app: Application }) {
   return (
     <div>
       {resources.length === 0 && (
-        <Empty icon={FolderOpen} title="No files or links yet">
-          Keep anything related to this application here: files you sent, research links, the take-home brief.
+        <Empty icon={FolderOpen} title={t('appMisc.filesEmptyTitle')}>
+          {t('appMisc.filesEmptyBody')}
         </Empty>
       )}
       {resources.length > 0 && (
@@ -229,20 +230,20 @@ export function ResourcesTab({ app }: { app: Application }) {
                 ) : (
                   <button
                     className="link-btn"
-                    onClick={() => (r.blob ? void saveOrShare(r.label, r.blob) : toast('This file is still downloading from your other device.'))}
+                    onClick={() => (r.blob ? void saveOrShare(r.label, r.blob) : toast(t('appMisc.stillDownloading')))}
                   >
                     {r.label}
                   </button>
                 )}
                 <span className="card-meta" style={{ display: 'block' }}>
-                  {r.kind === 'url' ? 'Link' : r.blob ? 'File' : 'File · downloading…'} · added {fmtDate(r.createdAt)}
+                  {t('appMisc.resourceMeta', { kind: r.kind === 'url' ? t('appMisc.kindLink') : r.blob ? t('appMisc.kindFile') : t('appMisc.kindFileDownloading'), date: fmtDate(r.createdAt) })}
                 </span>
               </span>
               <button
                 className="icon-btn small"
-                aria-label={`Delete ${r.label}`}
+                aria-label={t('appMisc.deleteResource', { name: r.label })}
                 onClick={async () => {
-                  if (await confirmDialog({ title: `Delete “${r.label}”?`, confirmLabel: 'Delete', danger: true })) await db.resources.delete(r.id);
+                  if (await confirmDialog({ title: t('appMisc.deleteResourceTitle', { name: r.label }), confirmLabel: t('appMisc.delete'), danger: true })) await db.resources.delete(r.id);
                 }}
               >
                 <Trash2 {...ICON_SMALL} />
@@ -251,17 +252,17 @@ export function ResourcesTab({ app }: { app: Application }) {
           ))}
         </div>
       )}
-      <h2 className="section-label">Add a link</h2>
-      <TextInput label="Link" type="url" value={url} onChange={setUrl} placeholder="https://…" />
-      <TextInput label="Label (optional)" value={label} onChange={setLabel} />
+      <h2 className="section-label">{t('appMisc.addLinkTitle')}</h2>
+      <TextInput label={t('appMisc.link')} type="url" value={url} onChange={setUrl} placeholder="https://…" /* i18n-ignore: sample URL */ />
+      <TextInput label={t('appMisc.labelOptional')} value={label} onChange={setLabel} />
       <div className="row-wrap">
         <button className="btn btn-primary" onClick={addLink} disabled={!url.trim()}>
           <Link2 {...ICON_SMALL} aria-hidden />
-          Add link
+          {t('appMisc.addLink')}
         </button>
         <button className="btn" onClick={() => fileInput.current?.click()}>
           <Paperclip {...ICON_SMALL} aria-hidden />
-          Add files
+          {t('appMisc.addFiles')}
         </button>
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
       </div>
@@ -274,7 +275,7 @@ export function TimelineTab({ app }: { app: Application }) {
   const sorted = [...events].sort((a, b) => b.at.localeCompare(a.at));
   return (
     <div>
-      {sorted.length === 0 && <Empty icon={History} title="Nothing has happened yet" />}
+      {sorted.length === 0 && <Empty icon={History} title={t('appMisc.timelineEmpty')} />}
       <div className="timeline">
         {sorted.map((e) => (
           <div key={e.id} className="timeline-item">

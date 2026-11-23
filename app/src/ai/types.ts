@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { t, type MessageKey } from '../i18n';
 
 /**
  * Provider-agnostic AI contract. Features describe a task (instructions, input,
@@ -70,18 +71,19 @@ export class AiError extends Error {
   }
 }
 
-export const AI_ERROR_TEXT: Record<AiErrorKind, string> = {
-  not_configured: 'AI is not set up. Add a provider and API key in Settings.',
-  auth: 'The API key was rejected. Check it in Settings.',
-  rate_limit: 'The AI provider is busy or your usage limit was reached. Try again in a minute.',
-  network: 'Could not reach the AI provider. Check your internet connection.',
-  refused: 'The AI declined to answer this request.',
-  truncated: 'The answer was too long and got cut off.',
-  invalid_output: 'The AI answer was not in the expected format. Try again.',
-  bad_request: 'The AI provider rejected the request (check the model name in Settings).',
-  provider: 'The AI provider had a problem. Try again later.',
+/** What people are told for each kind of failure (message keys, looked up when shown). */
+export const AI_ERROR_TEXT: Record<AiErrorKind, MessageKey> = {
+  not_configured: 'ai.errorNotConfigured',
+  auth: 'ai.errorAuth',
+  rate_limit: 'ai.errorRateLimit',
+  network: 'ai.errorNetwork',
+  refused: 'ai.errorRefused',
+  truncated: 'ai.errorTruncated',
+  invalid_output: 'ai.errorInvalidOutput',
+  bad_request: 'ai.errorBadRequest',
+  provider: 'ai.errorProvider',
 };
 
 export function aiErrorMessage(e: unknown): string {
-  return e instanceof AiError ? AI_ERROR_TEXT[e.kind] : e instanceof Error ? e.message : String(e);
+  return e instanceof AiError ? t(AI_ERROR_TEXT[e.kind]) : e instanceof Error ? e.message : String(e);
 }

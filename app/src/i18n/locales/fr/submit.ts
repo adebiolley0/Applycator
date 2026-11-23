@@ -1,4 +1,35 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/submit.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  progress: '{done} sur {total} prêts ou envoyés. Les éléments texte s’ouvrent dans l’espace de rédaction.',
+  emptyTitle: 'Rien à envoyer pour l’instant',
+  emptyBody: 'Ajoutez le CV, la lettre de motivation et les questions du formulaire demandés pour cette candidature.',
+  required: 'Obligatoire',
+  optional: 'Facultatif',
+  characters: { one: '{count} caractère', other: '{count} caractères' },
+  words: { one: '{count} mot', other: '{count} mots' },
+  charLimit: { one: 'limite {count} caractère', other: 'limite {count} caractères' },
+  wordLimit: { one: 'limite {count} mot', other: 'limite {count} mots' },
+  sentOn: 'envoyé le {date}',
+  documentFor: 'Document pour {item}',
+  chooseDocument: 'Choisissez le document à envoyer…',
+  noDocuments: 'Aucun document dans votre coffre pour l’instant',
+  openDraft: 'Ouvrir le brouillon',
+  startWriting: 'Commencer à rédiger',
+  statusOf: 'Statut de {item}',
+  deleteLabel: 'Supprimer {item}',
+  deleteTitle: 'Supprimer « {item} » ?',
+  deleteMessage: 'Son brouillon et ses versions enregistrées sont aussi supprimés.',
+  delete: 'Supprimer',
+  addItem: 'Ajouter un élément',
+  addTitle: 'Ajouter un élément à envoyer',
+  type: 'Type',
+  questionLabel: 'Question (telle qu’écrite dans le formulaire)',
+  label: 'Libellé',
+  questionPlaceholder: 'Pourquoi voulez-vous travailler ici ?',
+  charLimitLabel: 'Limite de caractères',
+  wordLimitLabel: 'Limite de mots',
+  none: 'aucune',
+  add: 'Ajouter',
+} satisfies Translation<typeof en>;

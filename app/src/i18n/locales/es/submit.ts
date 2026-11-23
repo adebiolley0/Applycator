@@ -1,4 +1,35 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/submit.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  progress: '{done} de {total} listos o enviados. Los elementos de texto se abren en el espacio de escritura.',
+  emptyTitle: 'Aún no hay nada que enviar',
+  emptyBody: 'Añade el CV, la carta de presentación y las preguntas del formulario que pide esta candidatura.',
+  required: 'Obligatorio',
+  optional: 'Opcional',
+  characters: { one: '{count} carácter', other: '{count} caracteres' },
+  words: { one: '{count} palabra', other: '{count} palabras' },
+  charLimit: { one: 'límite {count} carácter', other: 'límite {count} caracteres' },
+  wordLimit: { one: 'límite {count} palabra', other: 'límite {count} palabras' },
+  sentOn: 'enviado el {date}',
+  documentFor: 'Documento para {item}',
+  chooseDocument: 'Elige qué documento envías…',
+  noDocuments: 'Aún no hay documentos en tu bóveda',
+  openDraft: 'Abrir borrador',
+  startWriting: 'Empezar a escribir',
+  statusOf: 'Estado de {item}',
+  deleteLabel: 'Eliminar {item}',
+  deleteTitle: '¿Eliminar «{item}»?',
+  deleteMessage: 'También se eliminan su borrador y sus versiones guardadas.',
+  delete: 'Eliminar',
+  addItem: 'Añadir elemento',
+  addTitle: 'Añadir elemento para enviar',
+  type: 'Tipo',
+  questionLabel: 'Pregunta (tal como aparece en el formulario)',
+  label: 'Etiqueta',
+  questionPlaceholder: '¿Por qué quieres trabajar aquí?',
+  charLimitLabel: 'Límite de caracteres',
+  wordLimitLabel: 'Límite de palabras',
+  none: 'ninguno',
+  add: 'Añadir',
+} satisfies Translation<typeof en>;

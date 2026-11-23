@@ -5,6 +5,10 @@ import type { AiUsageRecord, Settings } from '../core/types';
 import { PROVIDERS, isAiReady, keyFor, providerInfo } from '../ai/defaults';
 import { aiErrorMessage, type ProviderId } from '../ai/types';
 import { Field, Notice, SavedInput } from './common';
+import { t, type MessageKey } from '../i18n';
+
+const KEY_HINT: Record<ProviderId, MessageKey> = { anthropic: 'ai.keyHintAnthropic', mistral: 'ai.keyHintMistral' };
+const KEY_PLACEHOLDER: Partial<Record<ProviderId, string>> = { anthropic: 'sk-ant-…' }; // i18n-ignore: key format
 
 export function AiSettingsSection({ settings, save }: { settings: Settings; save: (patch: Partial<Settings>) => Promise<unknown> }) {
   const ai = settings.ai;
@@ -21,6 +25,17 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
   const tokens = month.reduce((n, u) => n + u.inputTokens + u.outputTokens, 0);
   const cost = month.reduce((n, u) => n + (u.costUsd ?? 0), 0);
 
+  /** Saving a key turns AI on, so it works right after pasting one. Claude uses its default model unless another was chosen. */
+  function saveKey(raw: string) {
+    const key = raw.trim();
+    const patch: Partial<Settings['ai']> = { apiKeys: { ...ai.apiKeys, [ai.provider]: key } };
+    if (key) {
+      patch.enabled = true;
+      if (ai.provider === 'anthropic' && !ai.model.trim()) patch.model = providerInfo('anthropic').defaultModel;
+    }
+    void setAi(patch);
+  }
+
   async function test() {
     setTesting(true);
     setResult(undefined);
@@ -28,7 +43,7 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
       const { runAi } = await import('../ai/run');
       const { pingTask } = await import('../ai/tasks/ping');
       const r = await runAi(pingTask(), { settings: { ...ai, enabled: true } });
-      setResult({ ok: true, text: `Connected. Model: ${r.model}.` });
+      setResult({ ok: true, text: t('ai.connected', { model: r.model }) });
     } catch (e) {
       setResult({ ok: false, text: aiErrorMessage(e) });
     } finally {
@@ -38,43 +53,27 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
 
   return (
     <>
-      <h2 className="section-label">AI assistant</h2>
-      <label className="check-row">
-        <input type="checkbox" checked={ai.enabled} onChange={(e) => setAi({ enabled: e.target.checked })} />
-        <span>Use AI features</span>
-      </label>
-      <p className="muted small">
-        When you use an AI feature, only the text it needs (for example one job posting) goes from this device straight to the provider below. Nothing is sent otherwise.
-      </p>
-      <Field label="Provider">
-        <select
-          value={ai.provider}
-          onChange={(e) => {
-            const provider = e.target.value as ProviderId;
-            void setAi({ provider, model: providerInfo(provider).defaultModel });
-          }}
-        >
-          {PROVIDERS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <SavedInput label="Model" value={ai.model} onSave={(model) => setAi({ model: model.trim() })} hint={`Suggested: ${info.suggestedModels.join(', ')}`} />
+      <h2 className="section-label">{t('ai.sectionTitle')}</h2>
+      <p className="muted small">{t('ai.intro')}</p>
       <SavedInput
-        label={`${info.label} API key`}
+        label={ai.provider === 'anthropic' ? t('ai.claudeKeyLabel') : t('ai.providerKeyLabel', { provider: info.label })}
         type="password"
         value={keyFor(ai)}
-        onSave={(key) => setAi({ apiKeys: { ...ai.apiKeys, [ai.provider]: key.trim() } })}
-        hint={`${info.keyHint}. Kept on this device only, never uploaded to your account. Create one at ${info.keyUrl}`}
+        onSave={saveKey}
+        placeholder={KEY_PLACEHOLDER[ai.provider]}
+        hint={t('ai.keyHint', { hint: t(KEY_HINT[ai.provider]), url: info.keyUrl })}
         autoComplete="off"
       />
+      <label className="check-row">
+        <input type="checkbox" checked={ai.enabled} onChange={(e) => setAi({ enabled: e.target.checked })} />
+        <span>{t('ai.useAi')}</span>
+      </label>
+      <p className="muted small">{t('ai.privacy')}</p>
       <div className="row-wrap">
         <button className="btn btn-small" onClick={test} disabled={testing || !keyFor(ai)}>
-          {testing ? 'Testing…' : 'Test connection'}
+          {testing ? t('ai.testing') : t('ai.testConnection')}
         </button>
-        {ai.enabled && !isAiReady(ai) && <span className="muted small">Add an API key to start.</span>}
+        {ai.enabled && !isAiReady(ai) && <span className="muted small">{t('ai.addKeyToStart')}</span>}
       </div>
       {result && (
         <div style={{ marginTop: 10 }}>
@@ -82,9 +81,34 @@ export function AiSettingsSection({ settings, save }: { settings: Settings; save
         </div>
       )}
       <p className="muted small" style={{ marginTop: 8 }}>
-        This month on this device: {month.length} AI request{month.length === 1 ? '' : 's'}, {tokens.toLocaleString()} tokens
-        {cost > 0 ? `, about $${cost.toFixed(cost < 0.1 ? 4 : 2)}` : ''}.
+        {cost > 0
+          ? t('ai.usageWithCost', { count: month.length, tokens, cost: cost.toFixed(cost < 0.1 ? 4 : 2) })
+          : t('ai.usage', { count: month.length, tokens })}
       </p>
+      <details style={{ marginTop: 8 }}>
+        <summary>{t('ai.advanced')}</summary>
+        <Field label={t('ai.provider')}>
+          <select
+            value={ai.provider}
+            onChange={(e) => {
+              const provider = e.target.value as ProviderId;
+              void setAi({ provider, model: providerInfo(provider).defaultModel });
+            }}
+          >
+            {PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <SavedInput
+          label={t('ai.model')}
+          value={ai.model}
+          onSave={(model) => setAi({ model: model.trim() })}
+          hint={t('ai.suggestedModels', { models: info.suggestedModels.join(', ') })}
+        />
+      </details>
     </>
   );
 }

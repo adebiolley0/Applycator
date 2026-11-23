@@ -18,16 +18,18 @@ export const ExtractedEntries = z.object({
 });
 export type ExtractedEntries = z.infer<typeof ExtractedEntries>;
 
-const fieldGuide = ENTRY_TYPE_ORDER.map((t) => {
-  const def = ENTRY_TYPES[t];
-  const keys = def.fields.map((f) => `${f.key}${f.type === 'month' ? ' (YYYY-MM)' : ''}`).join(', ');
-  return `- ${t}: title = ${def.titleLabel}; body = ${def.bodyLabel}; field keys: ${keys || 'none'}`;
-}).join('\n');
+// Built when a task is made, not at import time: the labels come from the app's messages.
+const fieldGuide = () =>
+  ENTRY_TYPE_ORDER.map((t) => {
+    const def = ENTRY_TYPES[t];
+    const keys = def.fields.map((f) => `${f.key}${f.type === 'month' ? ' (YYYY-MM)' : ''}`).join(', ');
+    return `- ${t}: title = ${def.titleLabel}; body = ${def.bodyLabel}; field keys: ${keys || 'none'}`;
+  }).join('\n');
 
-const SYSTEM = `You turn a person's CV, cover letter or similar document into structured entries for their personal career vault.
+const system = () => `You turn a person's CV, cover letter or similar document into structured entries for their personal career vault.
 
 Entry types and their fields:
-${fieldGuide}
+${fieldGuide()}
 
 Rules:
 - Use only facts stated in the document. Never invent employers, dates, numbers, skills or results.
@@ -43,7 +45,7 @@ Rules:
 export function extractEntriesTask(input: { documentName: string; text: string }): AiTask<ExtractedEntries> {
   return {
     name: 'extract-entries',
-    system: SYSTEM,
+    system: system(),
     prompt: `Document: ${input.documentName}\n\n<document>\n${input.text}\n</document>`,
     schema: ExtractedEntries,
     maxOutputTokens: 16000,
