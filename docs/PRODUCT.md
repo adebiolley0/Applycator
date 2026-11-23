@@ -269,7 +269,7 @@ AI providers: Anthropic or Mistral, with your own key (see ARCHITECTURE.md §9).
 
 **Not built yet:** share-sheet target, calendar view, app lock, inline AI suggestions in the editor.
 
-**Later:** public deployment, email routing, password-less sign-in, multi-language, direct `.docx`/`.tex` CV output, job discovery from saved companies' boards.
+**Later:** public deployment, email routing, password-less sign-in, direct `.docx`/`.tex` CV output, job discovery from saved companies' boards.
 
 ## 6. Scale assumptions
 
@@ -284,6 +284,7 @@ AI providers: Anthropic or Mistral, with your own key (see ARCHITECTURE.md §9).
 - [x] Sign-in: email + password, or Google. No other providers for now
 - [x] Not end-to-end encrypted for now (it would rule out password reset and Google sign-in as built); data is encrypted on the server's disk
 - [x] The app has its own look on every platform, not Material and not iOS-native (DESIGN.md)
+- [x] Languages: English, French, German, Dutch, Spanish, Italian, with one glossary so a concept has one name per language (I18N.md). The app follows the device unless a language is picked; what people type is never translated
 - [x] No custom domain: email uses a dedicated forwarding mailbox (EMAIL.md)
 - [x] AI providers: Anthropic or Mistral, the person's own key, kept on the device
 - [x] Phase 1 shipped without AI

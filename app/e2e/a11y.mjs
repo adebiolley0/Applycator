@@ -1,5 +1,5 @@
 // Accessibility audit. Opens every main screen and dialog on a phone, a very narrow phone and a
-// desktop, in light and dark, and fails if it finds:
+// desktop, in light and dark, and every screen again in German (the longest language), and fails if it finds:
 //   - a WCAG 2.2 A/AA problem or a best-practice problem that axe-core can detect;
 //   - a screen that scrolls sideways (checked down to 320px wide);
 //   - on touch screens, a control whose touch area is smaller than 44 × 44px;
@@ -97,6 +97,24 @@ const setups = [
   { name: 'narrow-light', options: { viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, account: false, touch: true },
   { name: 'desktop-light', options: { viewport: { width: 1440, height: 900 } }, account: true, touch: false },
   { name: 'desktop-dark', options: { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }, account: true, touch: false },
+  // German runs longest of the six languages: if a label fits in German, it fits everywhere.
+  { name: 'phone-de', options: { ...devices['iPhone 14'], locale: 'de-DE' }, german: true, touch: true },
+  { name: 'narrow-de', options: { viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE' }, german: true, touch: true },
+  { name: 'desktop-de', options: { viewport: { width: 1440, height: 900 }, locale: 'de-DE' }, german: true, touch: false },
+];
+
+/** The screens reached by address alone, for runs in a language whose button names the script does not know. */
+const ROUTES = [
+  ['/', 'applications'],
+  ['/new', 'new application'],
+  ['/company/c1', 'company'],
+  ...['overview', 'requirements', 'submit', 'interviews', 'tasks', 'notes', 'people', 'files', 'posting', 'timeline'].map((tab) => [`/app/a1?tab=${tab}`, `application: ${tab}`]),
+  ['/app/a1/write/s2', 'workspace: letter'],
+  ['/app/a1/write/s3', 'workspace: question with a limit'],
+  ...['entries', 'documents', 'answers', 'inbox'].map((tab) => [`/vault?tab=${tab}`, `vault: ${tab}`]),
+  ['/search', 'search'],
+  ['/insights', 'insights'],
+  ['/settings', 'settings'],
 ];
 
 try {
@@ -117,6 +135,29 @@ try {
       await check(screen);
       await page.reload();
     };
+
+    if (setup.german) {
+      // The device is set to German: the app must come up in German without being asked.
+      await page.goto(base);
+      await page.locator('.auth').waitFor();
+      if ((await page.evaluate(() => document.documentElement.lang)) !== 'de') {
+        findings.push({ kind: 'language', setup: setup.name, screen: 'welcome', detail: 'a German device did not get the German app' });
+      }
+      await check('welcome');
+      for (const [hash, screen] of [['/signin', 'sign in'], ['/forgot', 'forgot password'], ['/privacy', 'what is stored'], ['/signup', 'sign up']]) {
+        await go(hash);
+        await check(screen);
+      }
+      await seedInto(page);
+      for (const [hash, screen] of ROUTES) {
+        await go(hash);
+        await check(screen);
+      }
+      if (errors.length) findings.push({ kind: 'page error', setup: setup.name, screen: '-', detail: errors.join('\n      ') });
+      console.log(`✓ ${setup.name}`);
+      await context.close();
+      continue;
+    }
 
     // --- Before signing in
     await page.goto(base);

@@ -6,6 +6,17 @@
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<!-- The languages of the app. iOS offers them under Settings → Applycator → Language,
+	     and the app's web view reports the chosen one, which the app then uses. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>fr</string>
+		<string>de</string>
+		<string>nl</string>
+		<string>es</string>
+		<string>it</string>
+	</array>
 	<key>CFBundleDisplayName</key>
         <string>Applycator</string>
 	<key>CFBundleExecutable</key>

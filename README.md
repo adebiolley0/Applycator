@@ -57,6 +57,7 @@ cd app && npm run build && npm run e2e   # real browsers (needs Playwright): loc
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Vision, concepts, user flows, roadmap |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the pieces fit: local-first storage, sync, backend, decisions |
 | [docs/DESIGN.md](docs/DESIGN.md) | The design language: colours, type, components, rules |
+| [docs/I18N.md](docs/I18N.md) | The six languages: how translation works, the glossary, rules for translators |
 | [docs/SECURITY.md](docs/SECURITY.md) | Threats considered and how each is handled |
 | [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md) | What is stored, for how long, who can reach it, your users' rights |
 | [docs/GOOGLE_SIGN_IN.md](docs/GOOGLE_SIGN_IN.md) | Turning on Google sign-in |
@@ -74,5 +75,6 @@ cd app && npm run build && npm run e2e   # real browsers (needs Playwright): loc
 - **Reminders, email templates, search, insights**
 - **AI assistance (optional):** classify a posting, extract vault entries from a CV, suggest evidence. Uses your own Anthropic or Mistral key, which stays on the device
 - **Accounts and sync:** email + password or Google, your devices listed and revocable, security activity, data export, account deletion
+- **Six languages:** English, French, German, Dutch, Spanish and Italian, following the device or chosen in Settings; emails and server messages too. Job postings in those languages are read as well as English ones
 
 Not built yet: share-sheet target, calendar view, app lock, password-less sign-in, public deployment.

@@ -18,6 +18,7 @@
 | D12 | Records and files are **encrypted at rest on the server** with a key held outside the database. Not end-to-end: the operator can read data (§7) | Accepted; end-to-end is a possible later step |
 | D13 | **Own design language** ("paper and ink", [DESIGN.md](DESIGN.md)); no platform UI kit. One stylesheet, bundled fonts | Accepted |
 | D14 | The API contract is one dependency-free TypeScript file ([`shared/protocol.ts`](../shared/protocol.ts)) that both sides compile against | Accepted |
+| D15 | **Six languages** (en, fr, de, nl, es, it) through a small in-house runtime rather than a library: typed message keys (a missing translation is a compile error), one shared glossary enforced by tests in app and server, languages loaded on demand. The server localises errors by `Accept-Language` and emails by the account's stored language. See [I18N.md](I18N.md) | Accepted |
 
 ## 1. Stack decision (D1)
 
