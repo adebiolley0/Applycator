@@ -1,0 +1,17 @@
+export default {
+  title: 'Insights',
+  emptyTitle: 'Nothing to show yet',
+  emptyBody: 'Numbers appear once you have applications.',
+  active: 'Active',
+  appliedTotal: 'Applied in total',
+  appliedWeek: 'Applied in the last 7 days',
+  interviewsLogged: 'Interviews logged',
+  ofSent: 'Of the applications you sent',
+  gotResponse: 'Got a response',
+  reachedInterviews: 'Reached interviews',
+  gotOffer: 'Got an offer',
+  ratio: '{n} of {total} ({pct}%)',
+  byStatus: 'By status',
+  whereFound: 'Where you found them',
+  notSet: 'Not set',
+};

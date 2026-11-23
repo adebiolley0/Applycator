@@ -1,0 +1,30 @@
+import type { Translation } from '../../../../../shared/i18n/check.ts';
+import type en from '../en/common.ts';
+
+export default {
+  applications: 'Candidatures',
+  vault: 'Coffre',
+  search: 'Recherche',
+  insights: 'Statistiques',
+  settings: 'Paramètres',
+  mainNav: 'Navigation principale',
+  yourAccount: 'Votre compte',
+  localOnlyHint: 'Uniquement sur cet appareil. Connectez-vous pour garder vos données en sécurité et à jour partout.',
+  signIn: 'Se connecter',
+  signedOutBanner: 'Vous êtes déconnecté sur cet appareil.',
+  changesWaiting: { one: '{count} modification attend d’être envoyée.', other: '{count} modifications attendent d’être envoyées.' },
+  signInAgain: 'Se reconnecter',
+  syncOff: 'Synchronisation désactivée',
+  syncing: 'Synchronisation…',
+  inSync: 'Synchronisé',
+  offline: 'Hors ligne',
+  syncProblem: 'Problème de synchronisation',
+  waiting: { one: '{count} en attente', other: '{count} en attente' },
+  back: 'Retour',
+  close: 'Fermer',
+  cancel: 'Annuler',
+  confirm: 'Confirmer',
+  language: 'Langue',
+  languageAuto: 'Comme cet appareil ({language})',
+  signInHint: '<link>Connectez-vous</link> pour garder vos données à jour sur tous vos appareils.',
+} satisfies Translation<typeof en>;

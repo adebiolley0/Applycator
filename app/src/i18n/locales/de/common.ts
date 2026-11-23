@@ -1,0 +1,30 @@
+import type { Translation } from '../../../../../shared/i18n/check.ts';
+import type en from '../en/common.ts';
+
+export default {
+  applications: 'Bewerbungen',
+  vault: 'Tresor',
+  search: 'Suche',
+  insights: 'Statistik',
+  settings: 'Einstellungen',
+  mainNav: 'Hauptnavigation',
+  yourAccount: 'Dein Konto',
+  localOnlyHint: 'Nur auf diesem Gerät. Melde dich an, damit deine Daten sicher und überall auf dem gleichen Stand sind.',
+  signIn: 'Anmelden',
+  signedOutBanner: 'Du bist auf diesem Gerät abgemeldet.',
+  changesWaiting: { one: '{count} Änderung wartet auf das Hochladen.', other: '{count} Änderungen warten auf das Hochladen.' },
+  signInAgain: 'Erneut anmelden',
+  syncOff: 'Synchronisierung ist aus',
+  syncing: 'Synchronisiere…',
+  inSync: 'Synchronisiert',
+  offline: 'Offline',
+  syncProblem: 'Synchronisierungsproblem',
+  waiting: { one: '{count} ausstehend', other: '{count} ausstehend' },
+  back: 'Zurück',
+  close: 'Schließen',
+  cancel: 'Abbrechen',
+  confirm: 'Bestätigen',
+  language: 'Sprache',
+  languageAuto: 'Wie auf diesem Gerät ({language})',
+  signInHint: '<link>Melde dich an</link>, damit deine Daten auf all deinen Geräten auf dem gleichen Stand sind.',
+} satisfies Translation<typeof en>;

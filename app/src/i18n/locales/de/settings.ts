@@ -1,0 +1,33 @@
+import type { Translation } from '../../../../../shared/i18n/check.ts';
+import type en from '../en/settings.ts';
+
+export default {
+  onlyOnDevice: 'Nur auf diesem Gerät',
+  guestCardBody: 'Erstelle ein Konto, um eine sichere Kopie zu haben und Applycator am Handy und am Computer zu nutzen. Was du hier hast, kommt mit.',
+  searchEverything: 'Alles durchsuchen',
+  aboutYou: 'Über dich',
+  aboutYouHint: 'Wird in E-Mails und oben in exportierten Anschreiben verwendet.',
+  fullName: 'Vollständiger Name',
+  email: 'E-Mail',
+  phone: 'Telefon',
+  address: 'Ort / Adresse',
+  links: 'Links (LinkedIn, GitHub, Website)',
+  reminders: 'Erinnerungen',
+  followUpDays: 'Nachfassen nach (Tagen seit der Bewerbung, durch Kommas getrennt)',
+  enterDays: 'Gib mindestens eine Anzahl Tage ein',
+  ghostDays: '„Keine Antwort“ vorschlagen nach (Tagen ohne Rückmeldung)',
+  emailTemplates: 'E-Mail-Vorlagen',
+  placeholders: 'Platzhalter: {list}',
+  subject: 'Betreff',
+  message: 'Nachricht',
+  resetTitle: 'E-Mail-Vorlagen zurücksetzen?',
+  resetMessage: 'Alle sechs Vorlagen bekommen wieder ihren ursprünglichen Wortlaut.',
+  reset: 'Zurücksetzen',
+  resetTemplates: 'Vorlagen zurücksetzen',
+  thisDevice: 'Dieses Gerät',
+  guestDeviceHint: 'Deine Daten sind nur hier gespeichert. Es gibt keine Kopie: Wenn du die App-Daten löschst oder die App deinstallierst, ist alles weg.',
+  eraseTitle: 'Alles auf diesem Gerät löschen?',
+  eraseMessage: 'Dein Tresor, deine Bewerbungen und Entwürfe werden gelöscht. Das lässt sich nicht rückgängig machen.',
+  eraseConfirm: 'Alles löschen',
+  deleteAllData: 'Alle Daten löschen',
+} satisfies Translation<typeof en>;

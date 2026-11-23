@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, deleteEverything, saveSettings } from '../db';
-import type { Answer, Application, Contact, Interview, Note, Settings, Status, SubmitItem, VaultEntry } from '../core/types';
-import { ENTRY_TYPES, STATUSES, daysBetween, fmtDate, isClosed, statusLabel } from '../core/domain';
+import { ChartNoAxesColumn, ChevronRight, ExternalLink, Search, SearchX, Trash2 } from 'lucide-react';
+import { db } from '../db';
+import type { Answer, Application, Contact, Interview, Note, Status, SubmitItem, VaultEntry } from '../core/types';
+import { ENTRY_TYPES, STATUSES, daysBetween, fmtDate, interviewTypeLabel, isClosed, statusLabel } from '../core/domain';
+import { t, type MessageKey } from '../i18n';
 import { ATS_LABELS, domainOf } from '../core/ats';
-import { DEFAULT_TEMPLATES } from '../core/templates';
-import { AiSettingsSection } from './AiSettings';
-import { Empty, SavedInput, StatusBadge, TopBar, toast, useCompanies, useSettings } from './common';
+import { Empty, ICON, ICON_SMALL, Monogram, SavedInput, SearchInput, StatusBadge, TopBar, confirmDialog, useCompanies } from './common';
 
 export function CompanyPage() {
   const { id = '' } = useParams();
@@ -15,86 +15,103 @@ export function CompanyPage() {
   const company = useLiveQuery(() => db.companies.get(id), [id]);
   const apps = useLiveQuery(() => db.applications.where('companyId').equals(id).toArray(), [id], [] as Application[]);
   const contacts = useLiveQuery(() => db.contacts.where('companyId').equals(id).toArray(), [id], [] as Contact[]);
-  if (!company) return <TopBar title="Company" back />;
+  if (!company) return <TopBar title={t('company.title')} back width="narrow" />;
   const save = (patch: Partial<typeof company>) => db.companies.update(id, patch);
 
   return (
     <>
-      <TopBar title={company.name} sub={company.ats !== 'unknown' ? `Careers site runs on ${ATS_LABELS[company.ats]}` : undefined} back />
-      <main className="page no-tabs">
-        <SavedInput label="Name" value={company.name} onSave={(name) => save({ name })} />
+      <TopBar title={company.name} sub={company.ats !== 'unknown' ? t('company.careersOn', { ats: ATS_LABELS[company.ats] }) : undefined} back width="narrow" />
+      <main className="page narrow">
+        <div className="app-head">
+          <Monogram name={company.name} />
+          <div className="grow">
+            <h2>{company.name}</h2>
+            <div className="facts">
+              <span>{t('company.applicationCount', { count: apps.length })}</span>
+              {company.ats !== 'unknown' && <span>{ATS_LABELS[company.ats]}</span>}
+            </div>
+          </div>
+        </div>
+        <SavedInput label={t('company.name')} value={company.name} onSave={(name) => save({ name })} />
         <SavedInput
-          label="Website"
+          label={t('company.website')}
           type="url"
           value={company.website}
           onSave={(website) => save({ website, domains: [...new Set([...company.domains, domainOf(website)].filter(Boolean))] })}
         />
-        <SavedInput label="Careers page" type="url" value={company.careersUrl} onSave={(careersUrl) => save({ careersUrl })} />
-        <SavedInput
-          label="Notes: what they do, why you're interested, culture, news"
-          value={company.notes}
-          onSave={(notes) => save({ notes })}
-          multiline
-          rows={5}
-        />
+        <SavedInput label={t('company.careersPage')} type="url" value={company.careersUrl} onSave={(careersUrl) => save({ careersUrl })} />
+        <SavedInput label={t('company.notes')} value={company.notes} onSave={(notes) => save({ notes })} multiline rows={5} />
         <div className="row-wrap">
           {company.website && (
             <a className="btn btn-small" href={company.website} target="_blank" rel="noreferrer">
-              Open website
+              <ExternalLink {...ICON_SMALL} aria-hidden />
+              {t('company.openWebsite')}
             </a>
           )}
           {company.careersUrl && (
             <a className="btn btn-small" href={company.careersUrl} target="_blank" rel="noreferrer">
-              Open careers page
+              <ExternalLink {...ICON_SMALL} aria-hidden />
+              {t('company.openCareers')}
             </a>
           )}
         </div>
 
-        <h3>Applications · {apps.length}</h3>
+        <h3>{t('company.applicationsHeading', { count: apps.length })}</h3>
         <div className="list">
           {apps.map((a) => (
             <Link key={a.id} to={`/app/${a.id}`} className="card">
-              <div className="spread">
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <span className="card-title">{a.title}</span>
                 <StatusBadge status={a.status} />
               </div>
               <div className="card-meta">
-                Created {fmtDate(a.createdAt)}
-                {a.stageReached ? ` · reached ${statusLabel(a.stageReached)}` : ''}
+                {a.stageReached
+                  ? t('company.createdReached', { date: fmtDate(a.createdAt), status: statusLabel(a.stageReached) })
+                  : t('company.created', { date: fmtDate(a.createdAt) })}
               </div>
             </Link>
           ))}
         </div>
 
-        <h3>People · {contacts.length}</h3>
-        {contacts.map((c) => (
-          <div key={c.id} className="card">
-            <div className="card-title">{c.name}</div>
-            <div className="card-meta">
-              {c.role}
-              {c.email && (
-                <>
-                  {' · '}
-                  <a href={`mailto:${c.email}`}>{c.email}</a>
-                </>
-              )}
-            </div>
+        <h3>{t('company.peopleHeading', { count: contacts.length })}</h3>
+        {contacts.length > 0 && (
+          <div className="group">
+            {contacts.map((c) => (
+              <div key={c.id} className="group-row">
+                <span className="grow">
+                  <span className="card-title" style={{ display: 'block' }}>
+                    {c.name}
+                  </span>
+                  <span className="card-meta" style={{ display: 'block' }}>
+                    {c.role}
+                    {c.email && (
+                      <>
+                        {c.role ? ' · ' : ''}
+                        <a href={`mailto:${c.email}`}>{c.email}</a>
+                      </>
+                    )}
+                  </span>
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
-        {contacts.length === 0 && <p className="muted small">Add contacts from an application’s People tab.</p>}
+        )}
+        {contacts.length === 0 && <p className="muted small">{t('company.noContacts')}</p>}
 
         {apps.length === 0 && (
           <button
             className="btn btn-danger btn-block"
-            style={{ marginTop: 16 }}
+            style={{ marginTop: 18 }}
             onClick={async () => {
-              if (!confirm(`Delete ${company.name}?`)) return;
+              const ok = await confirmDialog({ title: t('company.deleteTitle', { name: company.name }), message: t('company.deleteBody'), confirmLabel: t('company.delete'), danger: true });
+              if (!ok) return;
               await db.contacts.where('companyId').equals(id).delete();
               await db.companies.delete(id);
               navigate('/', { replace: true });
             }}
           >
-            Delete company
+            <Trash2 {...ICON_SMALL} aria-hidden />
+            {t('company.deleteCompany')}
           </button>
         )}
       </main>
@@ -104,7 +121,7 @@ export function CompanyPage() {
 
 interface Hit {
   key: string;
-  group: string;
+  group: MessageKey;
   title: string;
   detail: string;
   to: string;
@@ -138,27 +155,27 @@ export function SearchPage() {
     const match = (s: string) => s.toLowerCase().includes(needle);
     for (const a of data.apps as Application[]) {
       const company = companies.get(a.companyId)?.name ?? '';
-      if (match(`${a.title} ${company} ${a.location}`)) hits.push({ key: a.id, group: 'Applications', title: a.title, detail: company, to: `/app/${a.id}` });
+      if (match(`${a.title} ${company} ${a.location}`)) hits.push({ key: a.id, group: 'search.groupApplications', title: a.title, detail: company, to: `/app/${a.id}` });
       else if (a.posting && match(a.posting.text))
-        hits.push({ key: `p${a.id}`, group: 'Job postings', title: a.title, detail: snippet(a.posting.text, needle), to: `/app/${a.id}?tab=posting` });
+        hits.push({ key: `p${a.id}`, group: 'search.groupPostings', title: a.title, detail: snippet(a.posting.text, needle), to: `/app/${a.id}?tab=posting` });
     }
     for (const n of data.notes as Note[])
-      if (match(n.text)) hits.push({ key: n.id, group: 'Notes', title: appTitle.get(n.applicationId) ?? '', detail: snippet(n.text, needle), to: `/app/${n.applicationId}?tab=notes` });
+      if (match(n.text)) hits.push({ key: n.id, group: 'search.groupNotes', title: appTitle.get(n.applicationId) ?? '', detail: snippet(n.text, needle), to: `/app/${n.applicationId}?tab=notes` });
     for (const i of data.items as SubmitItem[])
       if (match(`${i.label} ${i.content}`))
-        hits.push({ key: i.id, group: 'Drafts and answers', title: i.label, detail: `${appTitle.get(i.applicationId) ?? ''} — ${snippet(i.content, needle)}`, to: `/app/${i.applicationId}?tab=submit` });
+        hits.push({ key: i.id, group: 'search.groupDrafts', title: i.label, detail: `${appTitle.get(i.applicationId) ?? ''} — ${snippet(i.content, needle)}`, to: `/app/${i.applicationId}?tab=submit` });
     for (const iv of data.interviews as Interview[]) {
       for (const [n, line] of iv.questionsAsked.split('\n').entries())
         if (line.trim() && match(line))
-          hits.push({ key: `${iv.id}q${n}`, group: 'Interview questions', title: line.trim(), detail: `${iv.type} · ${appTitle.get(iv.applicationId) ?? ''}`, to: `/app/${iv.applicationId}?tab=interviews` });
+          hits.push({ key: `${iv.id}q${n}`, group: 'search.groupQuestions', title: line.trim(), detail: `${interviewTypeLabel(iv.type)} · ${appTitle.get(iv.applicationId) ?? ''}`, to: `/app/${iv.applicationId}?tab=interviews` });
       if (match(iv.debrief))
-        hits.push({ key: `${iv.id}d`, group: 'Interview debriefs', title: `${iv.type} · ${appTitle.get(iv.applicationId) ?? ''}`, detail: snippet(iv.debrief, needle), to: `/app/${iv.applicationId}?tab=interviews` });
+        hits.push({ key: `${iv.id}d`, group: 'search.groupDebriefs', title: `${interviewTypeLabel(iv.type)} · ${appTitle.get(iv.applicationId) ?? ''}`, detail: snippet(iv.debrief, needle), to: `/app/${iv.applicationId}?tab=interviews` });
     }
     for (const e of data.entries as VaultEntry[])
       if (match(`${e.title} ${e.body} ${e.tags.join(' ')} ${Object.values(e.fields).join(' ')}`))
-        hits.push({ key: e.id, group: 'Vault', title: e.title, detail: ENTRY_TYPES[e.type].label, to: '/vault?tab=entries' });
+        hits.push({ key: e.id, group: 'search.groupVault', title: e.title, detail: ENTRY_TYPES[e.type].label, to: '/vault?tab=entries' });
     for (const a of data.answers as Answer[])
-      if (match(`${a.question} ${a.content}`)) hits.push({ key: a.id, group: 'Answer bank', title: a.question, detail: snippet(a.content, needle), to: '/vault?tab=answers' });
+      if (match(`${a.question} ${a.content}`)) hits.push({ key: a.id, group: 'search.groupAnswers', title: a.question, detail: snippet(a.content, needle), to: '/vault?tab=answers' });
   }
   const groups = [...new Set(hits.map((h) => h.group))];
   const allQuestions = (data?.interviews ?? []).flatMap((iv: Interview) =>
@@ -170,21 +187,28 @@ export function SearchPage() {
 
   return (
     <>
-      <TopBar title="Search" back />
-      <main className="page no-tabs">
-        <input type="search" autoFocus placeholder="Search everything" aria-label="Search everything" value={q} onChange={(e) => setQ(e.target.value)} />
-        {needle.length >= 2 && hits.length === 0 && <Empty title="No results" />}
+      <TopBar title={t('search.title')} back width="narrow" />
+      <main className="page narrow">
+        <SearchInput value={q} onChange={setQ} placeholder={t('search.placeholder')} ariaLabel={t('search.placeholder')} autoFocus icon={<Search {...ICON_SMALL} aria-hidden />} />
+        {needle.length >= 2 && hits.length === 0 && <Empty icon={SearchX} title={t('search.noResults')} />}
         {groups.map((g) => (
           <section key={g}>
-            <h3>{g}</h3>
-            <div className="list">
+            <h2 className="section-label">{t(g)}</h2>
+            <div className="group">
               {hits
                 .filter((h) => h.group === g)
                 .slice(0, 30)
                 .map((h) => (
-                  <Link key={h.key} to={h.to} className="card">
-                    <div className="card-title">{h.title}</div>
-                    <div className="card-meta">{h.detail}</div>
+                  <Link key={h.key} to={h.to} className="group-row">
+                    <span className="grow">
+                      <span className="card-title" style={{ display: 'block' }}>
+                        {h.title}
+                      </span>
+                      <span className="card-meta" style={{ display: 'block' }}>
+                        {h.detail}
+                      </span>
+                    </span>
+                    <ChevronRight {...ICON} className="chev" aria-hidden />
                   </Link>
                 ))}
             </div>
@@ -192,16 +216,22 @@ export function SearchPage() {
         ))}
         {needle.length < 2 && (
           <>
-            <h3>Interview question log · {allQuestions.length}</h3>
-            {allQuestions.length === 0 && <p className="muted small">Questions you record in interviews are collected here.</p>}
-            <div className="list">
-              {allQuestions.map((x) => (
-                <Link key={x.key} to={`/app/${x.appId}?tab=interviews`} className="card">
-                  <div>{x.line}</div>
-                  <div className="card-meta">{x.type}</div>
-                </Link>
-              ))}
-            </div>
+            <h2 className="section-label">{t('search.questionLog', { count: allQuestions.length })}</h2>
+            {allQuestions.length === 0 && <p className="muted small">{t('search.questionLogEmpty')}</p>}
+            {allQuestions.length > 0 && (
+              <div className="group">
+                {allQuestions.map((x) => (
+                  <Link key={x.key} to={`/app/${x.appId}?tab=interviews`} className="group-row">
+                    <span className="grow">
+                      <span style={{ display: 'block' }}>{x.line}</span>
+                      <span className="card-meta" style={{ display: 'block' }}>
+                        {interviewTypeLabel(x.type)}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </>
         )}
       </main>
@@ -220,41 +250,48 @@ export function InsightsPage() {
   const pct = (n: number) => (applied.length ? Math.round((n / applied.length) * 100) : 0);
   const thisWeek = applied.filter((a) => daysBetween(a.appliedAt!, new Date()) <= 7).length;
   const bySource = new Map<string, number>();
-  for (const a of apps) bySource.set(a.source || 'Not set', (bySource.get(a.source || 'Not set') ?? 0) + 1);
+  for (const a of apps) bySource.set(a.source || '', (bySource.get(a.source || '') ?? 0) + 1);
+  const rates: { label: MessageKey; n: number }[] = [
+    { label: 'insights.gotResponse', n: responded },
+    { label: 'insights.reachedInterviews', n: interviewed },
+    { label: 'insights.gotOffer', n: offers },
+  ];
 
   return (
     <>
-      <TopBar title="Insights" back />
-      <main className="page no-tabs">
+      <TopBar title={t('insights.title')} back width="narrow" />
+      <main className="page narrow">
         {apps.length === 0 ? (
-          <Empty title="Nothing to show yet">Numbers appear once you have applications.</Empty>
+          <Empty icon={ChartNoAxesColumn} title={t('insights.emptyTitle')}>
+            {t('insights.emptyBody')}
+          </Empty>
         ) : (
           <>
             <div className="stat-grid">
               <div className="stat">
-                <b>{apps.filter((a) => !isClosed(a.status)).length}</b>Active
+                <b>{apps.filter((a) => !isClosed(a.status)).length}</b>
+                {t('insights.active')}
               </div>
               <div className="stat">
-                <b>{applied.length}</b>Applied in total
+                <b>{applied.length}</b>
+                {t('insights.appliedTotal')}
               </div>
               <div className="stat">
-                <b>{thisWeek}</b>Applied in the last 7 days
+                <b>{thisWeek}</b>
+                {t('insights.appliedWeek')}
               </div>
               <div className="stat">
-                <b>{interviews.length}</b>Interviews logged
+                <b>{interviews.length}</b>
+                {t('insights.interviewsLogged')}
               </div>
             </div>
-            <h3>Of the applications you sent</h3>
-            {[
-              { label: 'Got a response', n: responded },
-              { label: 'Reached interviews', n: interviewed },
-              { label: 'Got an offer', n: offers },
-            ].map((row) => (
-              <div key={row.label} style={{ marginBottom: 10 }}>
-                <div className="spread small">
-                  <span>{row.label}</span>
-                  <span>
-                    {row.n} of {applied.length} ({pct(row.n)}%)
+            <h2 className="section-label">{t('insights.ofSent')}</h2>
+            {rates.map((row) => (
+              <div key={row.label} style={{ marginBottom: 14 }}>
+                <div className="spread small" style={{ marginBottom: 6 }}>
+                  <span style={{ fontWeight: 600 }}>{t(row.label)}</span>
+                  <span className="muted nums">
+                    {t('insights.ratio', { n: row.n, total: applied.length, pct: pct(row.n) })}
                   </span>
                 </div>
                 <div className="bar">
@@ -262,109 +299,29 @@ export function InsightsPage() {
                 </div>
               </div>
             ))}
-            <h3>By status</h3>
-            {STATUSES.map((s) => {
-              const n = apps.filter((a) => a.status === s.id).length;
-              return n ? (
-                <div key={s.id} className="spread small" style={{ padding: '4px 0' }}>
-                  <span>{s.label}</span>
-                  <span>{n}</span>
+            <h2 className="section-label">{t('insights.byStatus')}</h2>
+            <div>
+              {STATUSES.map((s) => {
+                const n = apps.filter((a) => a.status === s.id).length;
+                return n ? (
+                  <div key={s.id} className="kv">
+                    <span>{s.label}</span>
+                    <span className="nums">{n}</span>
+                  </div>
+                ) : null;
+              })}
+            </div>
+            <h2 className="section-label">{t('insights.whereFound')}</h2>
+            <div>
+              {[...bySource.entries()].map(([source, n]) => (
+                <div key={source} className="kv">
+                  <span>{source || t('insights.notSet')}</span>
+                  <span className="nums">{n}</span>
                 </div>
-              ) : null;
-            })}
-            <h3>Where you found them</h3>
-            {[...bySource.entries()].map(([source, n]) => (
-              <div key={source} className="spread small" style={{ padding: '4px 0' }}>
-                <span>{source}</span>
-                <span>{n}</span>
-              </div>
-            ))}
+              ))}
+            </div>
           </>
         )}
-      </main>
-    </>
-  );
-}
-
-export function SettingsPage() {
-  const settings = useSettings();
-  const [open, setOpen] = useState<string>();
-  const save = (patch: Partial<Settings>) => saveSettings({ ...settings, ...patch });
-  const profile = (patch: Partial<Settings['profile']>) => save({ profile: { ...settings.profile, ...patch } });
-  const template = (id: string, patch: { subject?: string; body?: string }) =>
-    save({ templates: settings.templates.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
-
-  return (
-    <>
-      <TopBar title="Settings" back />
-      <main className="page no-tabs">
-        <div className="notice notice-info">Everything is stored only on this device. There is no backup yet: uninstalling the app or clearing its data deletes it.</div>
-        <h3>About you (used in emails and exported letters)</h3>
-        <SavedInput label="Full name" value={settings.profile.name} onSave={(name) => profile({ name })} />
-        <SavedInput label="Email" type="email" value={settings.profile.email} onSave={(email) => profile({ email })} />
-        <SavedInput label="Phone" type="tel" value={settings.profile.phone} onSave={(phone) => profile({ phone })} />
-        <SavedInput label="City / address" value={settings.profile.address} onSave={(address) => profile({ address })} />
-        <SavedInput label="Links (LinkedIn, GitHub, website)" value={settings.profile.links} onSave={(links) => profile({ links })} />
-
-        <h3>Reminders</h3>
-        <SavedInput
-          label="Follow up after (days since applying, comma-separated)"
-          value={settings.followUpDays.join(', ')}
-          onSave={(v) => {
-            const days = v
-              .split(',')
-              .map((x) => parseInt(x, 10))
-              .filter((n) => n > 0)
-              .sort((a, b) => a - b);
-            if (days.length) void save({ followUpDays: days });
-            else toast('Enter at least one number of days');
-          }}
-        />
-        <SavedInput
-          label="Suggest “Ghosted” after (days without news)"
-          type="number"
-          value={String(settings.ghostDays)}
-          onSave={(v) => parseInt(v, 10) > 0 && save({ ghostDays: parseInt(v, 10) })}
-        />
-
-        <AiSettingsSection settings={settings} save={save} />
-
-        <h3>Email templates</h3>
-        <p className="muted small">
-          Placeholders: {'{{role}} {{company}} {{applied_date}} {{my_name}} {{contact_name}} {{contact_first_name}}'}
-        </p>
-        <div className="list">
-          {settings.templates.map((t) => (
-            <div key={t.id} className="card">
-              <button className="btn btn-small" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? undefined : t.id)}>
-                {open === t.id ? '▾' : '▸'} {t.name}
-              </button>
-              {open === t.id && (
-                <div style={{ marginTop: 10 }}>
-                  <SavedInput label="Subject" value={t.subject} onSave={(subject) => template(t.id, { subject })} />
-                  <SavedInput label="Message" value={t.body} onSave={(body) => template(t.id, { body })} multiline rows={8} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <button
-          className="btn btn-small"
-          style={{ marginTop: 8 }}
-          onClick={() => confirm('Reset all email templates to the originals?') && save({ templates: DEFAULT_TEMPLATES })}
-        >
-          Reset templates
-        </button>
-
-        <h3>Data</h3>
-        <button
-          className="btn btn-danger btn-block"
-          onClick={() => {
-            if (confirm('Delete ALL your data (vault, applications, drafts)? This cannot be undone.') && confirm('Really delete everything?')) void deleteEverything();
-          }}
-        >
-          Delete all data
-        </button>
       </main>
     </>
   );

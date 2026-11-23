@@ -5,13 +5,15 @@ import { db } from '../db';
 import type { DocKind, EntryType, VaultEntry } from '../core/types';
 import { DOC_KINDS, ENTRY_TYPES, fmtDate } from '../core/domain';
 import { saveOrShare } from '../core/export';
-import { Empty, SavedInput, Select, TopBar, useSettings } from './common';
+import { Download, FileX, Sparkles, Trash2 } from 'lucide-react';
+import { Empty, ICON_SMALL, Notice, SavedInput, Select, TopBar, confirmDialog, toast, useSettings } from './common';
 import { isAiReady } from '../ai/defaults';
 import { aiErrorMessage } from '../ai/types';
 import { extractEntriesWithAi } from '../actions';
 import type { EntryProposal } from '../ai/tasks/extractEntries';
 import { EntryReviewSheet } from './AiReview';
 import { EntrySheet, TypePicker, blankEntry } from './VaultPage';
+import { t } from '../i18n';
 
 /** A stored document, with the import helper: select text, then create a vault entry from it. */
 export function DocumentPage() {
@@ -40,7 +42,7 @@ export function DocumentPage() {
     return () => document.removeEventListener('selectionchange', onChange);
   }, []);
 
-  if (!doc) return <TopBar title="Document" back="/vault?tab=documents" />;
+  if (!doc) return <TopBar title={t('document.title')} back="/vault?tab=documents" width="narrow" />;
 
   function start(type: EntryType, text: string) {
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -53,23 +55,28 @@ export function DocumentPage() {
 
   return (
     <>
-      <TopBar title={doc.name} sub={`Added ${fmtDate(doc.createdAt)}`} back="/vault?tab=documents" />
-      <main className="page no-tabs" style={{ paddingBottom: 120 }}>
-        <SavedInput label="Name" value={doc.name} onSave={(name) => db.documents.update(id, { name })} />
-        <Select label="Kind" value={doc.kind} onChange={(kind: DocKind) => db.documents.update(id, { kind })} options={DOC_KINDS} />
-        <div className="row-wrap" style={{ marginBottom: 12 }}>
-          <button className="btn btn-small" onClick={() => saveOrShare(doc.name, doc.blob)}>
-            Open original file
+      <TopBar title={doc.name} sub={t('document.added', { date: fmtDate(doc.createdAt) })} back="/vault?tab=documents" width="narrow" />
+      <main className="page narrow" style={{ paddingBottom: 130 }}>
+        <SavedInput label={t('document.name')} value={doc.name} onSave={(name) => db.documents.update(id, { name })} />
+        <Select label={t('document.kind')} value={doc.kind} onChange={(kind: DocKind) => db.documents.update(id, { kind })} options={DOC_KINDS} />
+        <div className="row-wrap" style={{ marginBottom: 14 }}>
+          <button
+            className="btn btn-small"
+            onClick={() => (doc.blob ? void saveOrShare(doc.name, doc.blob) : toast(t('document.stillDownloading')))}
+          >
+            <Download {...ICON_SMALL} aria-hidden />
+            {doc.blob ? t('document.openOriginal') : t('document.downloading')}
           </button>
           <button
             className="btn btn-small btn-danger"
             onClick={async () => {
-              if (!confirm(`Delete “${doc.name}” from your vault? Entries created from it are kept.`)) return;
+              if (!(await confirmDialog({ title: t('document.deleteTitle', { name: doc.name }), message: t('document.deleteMessage'), confirmLabel: t('document.delete'), danger: true }))) return;
               await db.documents.delete(id);
               navigate('/vault?tab=documents', { replace: true });
             }}
           >
-            Delete
+            <Trash2 {...ICON_SMALL} aria-hidden />
+            {t('document.delete')}
           </button>
         </div>
 
@@ -83,7 +90,7 @@ export function DocumentPage() {
                 setAiError('');
                 try {
                   const r = await extractEntriesWithAi(doc);
-                  if (r.proposals.length === 0) setAiError('The AI found nothing to add from this document.');
+                  if (r.proposals.length === 0) setAiError(t('document.aiNothingFound'));
                   else setReview(r);
                 } catch (e) {
                   setAiError(aiErrorMessage(e));
@@ -92,36 +99,38 @@ export function DocumentPage() {
                 }
               }}
             >
-              {aiBusy ? 'Reading the document…' : '✦ Extract entries with AI'}
+              <Sparkles {...ICON_SMALL} aria-hidden />
+              {aiBusy ? t('document.aiReading') : t('document.aiExtract')}
             </button>
-            <span className="muted small">Sends this document’s text to your AI provider. You review everything before it is added.</span>
+            <span className="muted small">{t('document.aiHint')}</span>
           </div>
         )}
-        {aiError && <div className="notice notice-bad">{aiError}</div>}
+        {aiError && <Notice tone="bad">{aiError}</Notice>}
         {made.length > 0 && (
           <p className="small muted">
-            {made.length} entr{made.length === 1 ? 'y' : 'ies'} created from this document: {made.map((e) => e.title || ENTRY_TYPES[e.type].label).join(', ')}
+            {t('document.entriesMade', { count: made.length, titles: made.map((e) => e.title || ENTRY_TYPES[e.type].label).join(', ') })}
           </p>
         )}
         {doc.text ? (
           <>
-            <div className="notice notice-info">Select any part of the text below, then tap “Create entry from selection”.</div>
+            <Notice tone="info">{t('document.selectHint')}</Notice>
             <div id="doc-text" className="doc-text">
               {doc.text}
             </div>
           </>
         ) : (
-          <Empty title="No readable text">This file is stored, but its text could not be read (scanned PDFs and Word files are not read yet).</Empty>
+          <Empty icon={FileX} title={t('document.noTextTitle')}>
+            {t('document.noTextBody')}
+          </Empty>
         )}
       </main>
       {selection && !picking && !entry && (
         <div className="selection-bar">
           <div className="small muted" style={{ marginBottom: 6 }}>
-            Selected: “{selection.slice(0, 70)}
-            {selection.length > 70 ? '…' : ''}”
+            {t('document.selected', { text: selection.slice(0, 70) + (selection.length > 70 ? '…' : '') })}
           </div>
           <button className="btn btn-primary btn-block" onMouseDown={(e) => e.preventDefault()} onClick={() => setPicking(selection)}>
-            Create entry from selection
+            {t('document.createFromSelection')}
           </button>
         </div>
       )}

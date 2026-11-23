@@ -170,13 +170,21 @@ export interface Note {
   createdAt: string;
 }
 
+/** Size and type of a record's file. Synced with the record; the file itself travels separately. */
+export interface FileInfo {
+  size: number;
+  type: string;
+}
+
 export interface Resource {
   id: Id;
   applicationId: Id;
   kind: 'url' | 'file';
   label: string;
   value: string;
+  /** Missing while the file is still being downloaded from another device. */
   blob?: Blob;
+  _file?: FileInfo;
   createdAt: string;
 }
 
@@ -219,7 +227,9 @@ export interface VaultDocument {
   name: string;
   kind: DocKind;
   mime: string;
-  blob: Blob;
+  /** Missing while the file is still being downloaded from another device. */
+  blob?: Blob;
+  _file?: FileInfo;
   text: string;
   createdAt: string;
 }

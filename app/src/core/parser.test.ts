@@ -99,3 +99,127 @@ describe('helpers', () => {
     expect(findSalary('founded in 2010 with 300 people')).toBeUndefined();
   });
 });
+
+describe('parsePosting (European languages)', () => {
+  const kinds = (text: string) => {
+    const p = parsePosting({ text });
+    return { kinds: p.bullets.map((b) => [b.text, b.kind]), deadline: p.deadline };
+  };
+
+  it('French', () => {
+    expect(
+      kinds(`Développeur·se Full-Stack
+Vos missions :
+• Concevoir de nouvelles fonctionnalités
+– Participer aux revues de code
+Profil recherché :
+▪ 3 ans d'expérience en TypeScript
+Un plus :
+✓ Connaissance de Kubernetes
+Ce que nous offrons
+- Tickets restaurant
+Date limite de candidature : 15 mars 2026`),
+    ).toEqual({
+      kinds: [
+        ['Concevoir de nouvelles fonctionnalités', 'responsibility'],
+        ['Participer aux revues de code', 'responsibility'],
+        ["3 ans d'expérience en TypeScript", 'must'],
+        ['Connaissance de Kubernetes', 'nice'],
+        ['Tickets restaurant', 'ignore'],
+      ],
+      deadline: '2026-03-15',
+    });
+  });
+
+  it('German', () => {
+    expect(
+      kinds(`Deine Aufgaben
+1) Entwicklung von Microservices
+2) Betreuung unserer Kunden
+Was du mitbringst
+· Abgeschlossenes Studium der Informatik
+Wünschenswert
+— Erfahrung mit Terraform
+Wir bieten
+• 30 Tage Urlaub
+Bewerbungsfrist: 15. März 2026`),
+    ).toEqual({
+      kinds: [
+        ['Entwicklung von Microservices', 'responsibility'],
+        ['Betreuung unserer Kunden', 'responsibility'],
+        ['Abgeschlossenes Studium der Informatik', 'must'],
+        ['Erfahrung mit Terraform', 'nice'],
+        ['30 Tage Urlaub', 'ignore'],
+      ],
+      deadline: '2026-03-15',
+    });
+  });
+
+  it('Dutch', () => {
+    expect(
+      kinds(`Wat ga je doen?
+• Je bouwt API's voor onze klanten
+Wat vragen wij?
+• Hbo-diploma
+• Goede beheersing van het Nederlands
+Pré
+• Ervaring met Azure
+Arbeidsvoorwaarden
+• Pensioenregeling
+Reageren vóór 15-03-2026.`),
+    ).toEqual({
+      kinds: [
+        ["Je bouwt API's voor onze klanten", 'responsibility'],
+        ['Hbo-diploma', 'must'],
+        ['Goede beheersing van het Nederlands', 'must'],
+        ['Ervaring met Azure', 'nice'],
+        ['Pensioenregeling', 'ignore'],
+      ],
+      deadline: '2026-03-15',
+    });
+  });
+
+  it('Spanish', () => {
+    expect(
+      kinds(`Funciones
+a) Analizar datos de ventas
+Requisitos
+b) Licenciatura en Estadística
+Se valorará
+c) Experiencia con Power BI
+Qué ofrecemos
+d) Horario flexible
+Plazo de inscripción: hasta el 15 de marzo de 2026`),
+    ).toEqual({
+      kinds: [
+        ['Analizar datos de ventas', 'responsibility'],
+        ['Licenciatura en Estadística', 'must'],
+        ['Experiencia con Power BI', 'nice'],
+        ['Horario flexible', 'ignore'],
+      ],
+      deadline: '2026-03-15',
+    });
+  });
+
+  it('Italian', () => {
+    expect(
+      kinds(`Mansioni
+- Gestione dei clienti
+Requisiti
+- Laurea in Economia
+Costituisce titolo preferenziale
+- Conoscenza del tedesco
+Cosa offriamo
+- Buoni pasto
+Inviare la candidatura entro il 15/03/2026`),
+    ).toEqual({
+      kinds: [
+        ['Gestione dei clienti', 'responsibility'],
+        ['Laurea in Economia', 'must'],
+        ['Conoscenza del tedesco', 'nice'],
+        ['Buoni pasto', 'ignore'],
+      ],
+      deadline: '2026-03-15',
+    });
+  });
+});

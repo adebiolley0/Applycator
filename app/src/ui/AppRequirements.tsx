@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Link } from 'react-router-dom';
+import { ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { db } from '../db';
 import type { Application, Requirement, RequirementKind, Strength, VaultEntry } from '../core/types';
 import { ENTRY_TYPES, REQ_KINDS, uid } from '../core/domain';
-import { Link } from 'react-router-dom';
-import { Chips, Empty, Sheet, toast, useSettings } from './common';
+import { Empty, ICON_SMALL, Notice, SearchInput, Sheet, Tabs, confirmDialog, toast, useSettings } from './common';
 import { isAiReady } from '../ai/defaults';
 import { aiErrorMessage } from '../ai/types';
 import { analyseWithAi, suggestEvidenceWithAi } from '../actions';
 import { EvidenceReviewSheet } from './AiReview';
+import { Search } from 'lucide-react';
+import { t, type MessageKey } from '../i18n';
+import { T } from '../i18n/T';
 
 type Filter = RequirementKind | 'all';
-const STRENGTHS: { id: Strength; label: string }[] = [
-  { id: 'strong', label: 'Strong' },
-  { id: 'weak', label: 'Weak' },
-  { id: 'gap', label: 'Gap' },
+const STRENGTHS: { id: Strength; label: MessageKey }[] = [
+  { id: 'strong', label: 'requirements.strong' },
+  { id: 'weak', label: 'requirements.weak' },
+  { id: 'gap', label: 'requirements.gap' },
 ];
 
 export function RequirementsTab({ app }: { app: Application }) {
@@ -46,16 +50,19 @@ export function RequirementsTab({ app }: { app: Application }) {
   async function runAnalysis() {
     const touched = reqs.filter((r) => r.strength || r.entryIds.length || r.note.trim()).length;
     const replaced = reqs.length - touched;
-    if (
-      replaced > 0 &&
-      !confirm(`AI will replace ${replaced} requirement${replaced === 1 ? '' : 's'} you have not worked on yet. The ${touched} you rated or linked stay. Continue?`)
-    )
-      return;
+    if (replaced > 0) {
+      const ok = await confirmDialog({
+        title: t('requirements.analyseConfirmTitle'),
+        message: t('requirements.analyseConfirmMessage', { count: replaced, touched }),
+        confirmLabel: t('requirements.analyse'),
+      });
+      if (!ok) return;
+    }
     setAiBusy(true);
     setAiError('');
     try {
       const r = await analyseWithAi(app);
-      toast(`AI found ${r.added} requirement${r.added === 1 ? '' : 's'}${r.costUsd !== undefined ? ` · about $${r.costUsd.toFixed(4)}` : ''}`);
+      toast(`${t('requirements.aiFound', { count: r.added })}${r.costUsd !== undefined ? ` · ${t('ai.aboutCost', { cost: r.costUsd.toFixed(4) })}` : ''}`);
     } catch (e) {
       setAiError(aiErrorMessage(e));
     } finally {
@@ -67,6 +74,7 @@ export function RequirementsTab({ app }: { app: Application }) {
   const shown = reqs.filter((r) => (filter === 'all' ? r.kind !== 'ignore' : r.kind === filter));
   const rated = reqs.filter((r) => r.kind === 'must' || r.kind === 'nice');
   const byStrength = (s: Strength) => rated.filter((r) => r.strength === s).length;
+  const unrated = rated.length - byStrength('strong') - byStrength('weak') - byStrength('gap');
   const entryById = new Map(entries.map((e) => [e.id, e]));
   const update = (r: Requirement, patch: Partial<Requirement>) => db.requirements.update(r.id, patch);
 
@@ -89,54 +97,73 @@ export function RequirementsTab({ app }: { app: Application }) {
     <div>
       {app.posting?.text.trim() &&
         (aiReady ? (
-          <div className="row-wrap" style={{ marginBottom: 10 }}>
+          <div className="row-wrap" style={{ marginBottom: 14 }}>
             <button className="btn btn-small" onClick={runAnalysis} disabled={aiBusy}>
-              {aiBusy ? 'Analysing…' : '✦ Analyse with AI'}
+              <Sparkles {...ICON_SMALL} aria-hidden />
+              {aiBusy ? t('requirements.analysing') : t('requirements.analyseWithAi')}
             </button>
             <button className="btn btn-small" onClick={runEvidence} disabled={evidenceBusy || aiBusy}>
-              {evidenceBusy ? 'Matching…' : '✦ Suggest evidence'}
+              <Sparkles {...ICON_SMALL} aria-hidden />
+              {evidenceBusy ? t('requirements.matching') : t('requirements.suggestEvidence')}
             </button>
-            <span className="muted small">Sends the posting, or your requirements and vault entries (not logistics), to your AI provider.</span>
+            <span className="muted small">{t('requirements.aiPrivacy')}</span>
           </div>
         ) : (
           <p className="muted small">
-            Tip: turn on AI in <Link to="/settings">Settings</Link> to classify requirements automatically.
+            <T k="requirements.aiTip" tags={{ link: (s) => <Link to="/settings">{s}</Link> }} />
           </p>
         ))}
-      {aiError && <div className="notice notice-bad">{aiError}</div>}
+      {aiError && <Notice tone="bad">{aiError}</Notice>}
       {rated.length > 0 && (
-        <p className="small row-wrap">
-          <span className="badge badge-good">{byStrength('strong')} strong</span>
-          <span className="badge badge-warn">{byStrength('weak')} weak</span>
-          <span className="badge badge-bad">{byStrength('gap')} gaps</span>
-          <span className="muted">{rated.length - byStrength('strong') - byStrength('weak') - byStrength('gap')} not rated</span>
-        </p>
+        <>
+          <div className="match-summary" aria-hidden>
+            <i style={{ width: `${(byStrength('strong') / rated.length) * 100}%`, background: 'var(--good)' }} />
+            <i style={{ width: `${(byStrength('weak') / rated.length) * 100}%`, background: 'var(--warn)' }} />
+            <i style={{ width: `${(byStrength('gap') / rated.length) * 100}%`, background: 'var(--bad)' }} />
+          </div>
+          <p className="small row-wrap" style={{ marginBottom: 14 }}>
+            <span className="badge badge-good">{t('requirements.countStrong', { count: byStrength('strong') })}</span>
+            <span className="badge badge-warn">{t('requirements.countWeak', { count: byStrength('weak') })}</span>
+            <span className="badge badge-bad">{t('requirements.countGaps', { count: byStrength('gap') })}</span>
+            <span className="muted">{t('requirements.countNotRated', { count: unrated })}</span>
+          </p>
+        </>
       )}
-      <Chips
-        ariaLabel="Requirement type"
+      <Tabs
+        ariaLabel={t('requirements.typeFilter')}
         value={filter}
         onChange={setFilter}
-        options={[
-          { id: 'all' as Filter, label: 'All', count: reqs.length - count('ignore') },
-          ...REQ_KINDS.map((k) => ({ id: k.id as Filter, label: k.label, count: count(k.id) })),
-        ]}
+        options={[{ id: 'all' as Filter, label: t('requirements.all'), count: reqs.length - count('ignore') }, ...REQ_KINDS.map((k) => ({ id: k.id as Filter, label: k.label, count: count(k.id) }))]}
       />
+      <div style={{ height: 14 }} />
       {reqs.length === 0 && (
-        <Empty title="No requirements yet">Add them below, or paste the job text in the Posting tab to extract them.</Empty>
+        <Empty icon={ListChecks} title={t('requirements.emptyTitle')}>
+          {t('requirements.emptyBody')}
+        </Empty>
       )}
       {reqs.length > 0 && count('ignore') === reqs.length && filter === 'all' && (
-        <div className="notice">
-          The posting’s sections could not be recognised, so every line was set to “Ignored”. Open the Ignored filter and
-          re-classify the lines that matter.
-        </div>
+        <Notice>{t('requirements.allIgnored', { ignored: REQ_KINDS.find((k) => k.id === 'ignore')?.label ?? '' })}</Notice>
       )}
       <div className="list">
         {shown.map((r) => (
-          <div key={r.id} className="req">
-            <div>{r.text}</div>
-            {r.section && <div className="card-meta">From: {r.section}</div>}
+          <div key={r.id} className={`req kind-${r.kind}`}>
+            <div className="req-head">
+              <div className="grow">
+                <div>{r.text}</div>
+                {r.section && <div className="card-meta">{t('requirements.fromSection', { section: r.section })}</div>}
+              </div>
+              <button
+                className="icon-btn small"
+                aria-label={t('requirements.deleteLabel')}
+                onClick={async () => {
+                  if (await confirmDialog({ title: t('requirements.deleteConfirmTitle'), message: r.text, confirmLabel: t('requirements.delete'), danger: true })) await db.requirements.delete(r.id);
+                }}
+              >
+                <Trash2 {...ICON_SMALL} />
+              </button>
+            </div>
             <div className="req-controls">
-              <select value={r.kind} aria-label="Type" onChange={(e) => update(r, { kind: e.target.value as RequirementKind })}>
+              <select value={r.kind} aria-label={t('requirements.type')} onChange={(e) => update(r, { kind: e.target.value as RequirementKind })}>
                 {REQ_KINDS.map((k) => (
                   <option key={k.id} value={k.id}>
                     {k.label}
@@ -144,7 +171,7 @@ export function RequirementsTab({ app }: { app: Application }) {
                 ))}
               </select>
               {(r.kind === 'must' || r.kind === 'nice') && (
-                <div className="seg" role="group" aria-label="How well you match">
+                <div className="seg" role="group" aria-label={t('requirements.howWellYouMatch')}>
                   {STRENGTHS.map((s) => (
                     <button
                       key={s.id}
@@ -152,32 +179,25 @@ export function RequirementsTab({ app }: { app: Application }) {
                       aria-pressed={r.strength === s.id}
                       onClick={() => update(r, { strength: r.strength === s.id ? undefined : s.id })}
                     >
-                      {s.label}
+                      {t(s.label)}
                     </button>
                   ))}
                 </div>
               )}
               <button className="btn btn-small" onClick={() => setLinking(r)}>
-                Evidence{r.entryIds.length ? ` (${r.entryIds.length})` : ''}
-              </button>
-              <button
-                className="icon-btn"
-                aria-label="Delete requirement"
-                onClick={() => confirm('Delete this requirement?') && db.requirements.delete(r.id)}
-              >
-                🗑
+                {r.entryIds.length ? t('requirements.evidenceCount', { count: r.entryIds.length }) : t('requirements.evidence')}
               </button>
             </div>
-            {r.aiReason && <div className="card-meta">AI: {r.aiReason}</div>}
+            {r.aiReason && <div className="card-meta">{t('requirements.aiReason', { reason: r.aiReason })}</div>}
             {r.entryIds.length > 0 && (
               <div className="evidence">
                 {r.entryIds.map((id) => {
                   const e = entryById.get(id);
                   return (
                     <span key={id} className="pill">
-                      {e ? `${ENTRY_TYPES[e.type].label}: ${e.title}` : 'Deleted entry'}
-                      <button aria-label="Remove evidence" onClick={() => update(r, { entryIds: r.entryIds.filter((x) => x !== id) })}>
-                        ✕
+                      {e ? `${ENTRY_TYPES[e.type].label}: ${e.title}` : t('requirements.deletedEntry')}
+                      <button aria-label={t('requirements.removeEvidence')} onClick={() => update(r, { entryIds: r.entryIds.filter((x) => x !== id) })}>
+                        <X size={13} strokeWidth={2.4} />
                       </button>
                     </span>
                   );
@@ -188,12 +208,10 @@ export function RequirementsTab({ app }: { app: Application }) {
         ))}
       </div>
 
-      <h3>Add a requirement</h3>
-      <div className="row">
-        <input className="grow" value={newText} placeholder="e.g. 3+ years of Python" aria-label="New requirement" onChange={(e) => setNewText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-      </div>
+      <h2 className="section-label">{t('requirements.addTitle')}</h2>
+      <input value={newText} placeholder={t('requirements.newPlaceholder')} aria-label={t('requirements.newLabel')} onChange={(e) => setNewText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
       <div className="row" style={{ marginTop: 8 }}>
-        <select value={newKind} aria-label="Type of new requirement" onChange={(e) => setNewKind(e.target.value as RequirementKind)}>
+        <select className="grow" value={newKind} aria-label={t('requirements.newTypeLabel')} onChange={(e) => setNewKind(e.target.value as RequirementKind)}>
           {REQ_KINDS.filter((k) => k.id !== 'ignore').map((k) => (
             <option key={k.id} value={k.id}>
               {k.label}
@@ -201,7 +219,8 @@ export function RequirementsTab({ app }: { app: Application }) {
           ))}
         </select>
         <button className="btn btn-primary" onClick={add} disabled={!newText.trim()}>
-          Add
+          <Plus {...ICON_SMALL} aria-hidden />
+          {t('requirements.add')}
         </button>
       </div>
 
@@ -215,13 +234,7 @@ export function RequirementsTab({ app }: { app: Application }) {
           onClose={() => setEvidence(undefined)}
         />
       )}
-      {linking && (
-        <EvidencePicker
-          requirement={reqs.find((r) => r.id === linking.id) ?? linking}
-          entries={entries}
-          onClose={() => setLinking(undefined)}
-        />
-      )}
+      {linking && <EvidencePicker requirement={reqs.find((r) => r.id === linking.id) ?? linking} entries={entries} onClose={() => setLinking(undefined)} />}
     </div>
   );
 }
@@ -238,25 +251,29 @@ function EvidencePicker(props: { requirement: Requirement; entries: VaultEntry[]
       entryIds: r.entryIds.includes(id) ? r.entryIds.filter((x) => x !== id) : [...r.entryIds, id],
     });
   return (
-    <Sheet title="Link evidence from your vault" onClose={props.onClose}>
+    <Sheet title={t('requirements.pickerTitle')} onClose={props.onClose}>
       <p className="small muted">{r.text}</p>
-      <input type="search" placeholder="Search your vault" aria-label="Search your vault" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-      {entries.length === 0 && <Empty title="Your vault is empty">Add experience, skills and accomplishments in the Vault tab first.</Empty>}
-      {matches.map((e) => (
-        <label key={e.id} className="check-row">
-          <input type="checkbox" checked={r.entryIds.includes(e.id)} onChange={() => toggle(e.id)} />
-          <span>
-            <strong>{e.title}</strong>
-            <span className="card-meta" style={{ display: 'block' }}>
-              {ENTRY_TYPES[e.type].label}
-              {e.body ? ` · ${e.body.slice(0, 90)}` : ''}
+      <SearchInput value={q} onChange={setQ} placeholder={t('requirements.searchVault')} ariaLabel={t('requirements.searchVault')} autoFocus icon={<Search {...ICON_SMALL} aria-hidden />} />
+      {entries.length === 0 && <Empty title={t('requirements.vaultEmptyTitle')}>{t('requirements.vaultEmptyBody')}</Empty>}
+      <div style={{ marginTop: 6 }}>
+        {matches.map((e) => (
+          <label key={e.id} className="check-row">
+            <input type="checkbox" checked={r.entryIds.includes(e.id)} onChange={() => toggle(e.id)} />
+            <span>
+              <strong>{e.title}</strong>
+              <span className="card-meta" style={{ display: 'block' }}>
+                {ENTRY_TYPES[e.type].label}
+                {e.body ? ` · ${e.body.slice(0, 90)}` : ''}
+              </span>
             </span>
-          </span>
-        </label>
-      ))}
-      <button className="btn btn-primary btn-block" onClick={props.onClose}>
-        Done
-      </button>
+          </label>
+        ))}
+      </div>
+      <div className="sheet-foot">
+        <button className="btn btn-primary btn-block" onClick={props.onClose}>
+          {t('requirements.done')}
+        </button>
+      </div>
     </Sheet>
   );
 }

@@ -1,0 +1,6 @@
+{
+  "name": "applycator-shared",
+  "private": true,
+  "type": "module",
+  "description": "Types shared by the Applycator apps and the backend. No dependencies."
+}

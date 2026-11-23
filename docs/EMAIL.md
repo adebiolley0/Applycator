@@ -29,7 +29,9 @@ Rules are **dynamic**: they're created, updated and removed as applications are 
 
 ### Delivery: how mail reaches Applycator
 
-v1 is local-only (no server), so Applycator can't receive mail itself. Instead, mail is forwarded to a **dedicated mailbox** (e.g. a new `you.applycator@gmail.com` account) that only ever holds job mail. The app on your phone reads **that mailbox only**, so reading all of it is fine.
+Applycator does not receive mail itself. Instead, mail is forwarded to a **dedicated mailbox** (e.g. a new `you.applycator@gmail.com` account) that only ever holds job mail. The app on your phone reads **that mailbox only**, so reading all of it is fine.
+
+> This plan was written before Applycator had a backend. It still stands: the backend keeps your devices in step and deliberately does not receive or read mail (see [DATA_GOVERNANCE.md](DATA_GOVERNANCE.md)). Letting the server receive mail at one address per application would be simpler to set up, and is a possible later option; it would mean those emails pass through the server.
 
 **Option A: Gmail filter that forwards mail to the dedicated mailbox (recommended for v1.5)**
 

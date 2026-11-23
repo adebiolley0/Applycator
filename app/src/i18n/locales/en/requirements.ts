@@ -1,0 +1,56 @@
+import type { Exceptions } from '../../../../../shared/i18n/check.ts';
+
+export default {
+  analyseConfirmTitle: 'Analyse the posting with AI?',
+  analyseConfirmMessage: {
+    one: 'AI will replace {count} requirement you have not worked on yet. The {touched} you rated or linked stay.',
+    other: 'AI will replace {count} requirements you have not worked on yet. The {touched} you rated or linked stay.',
+  },
+  analyse: 'Analyse',
+  aiFound: { one: 'AI found {count} requirement', other: 'AI found {count} requirements' },
+  analysing: 'Analysing…',
+  analyseWithAi: 'Analyse with AI',
+  matching: 'Matching…',
+  suggestEvidence: 'Suggest evidence',
+  aiPrivacy: 'Sends the posting, or your requirements and vault entries (not logistics), to your AI provider.',
+  aiTip: 'Tip: turn on AI in <link>Settings</link> to classify requirements automatically.',
+  countStrong: { one: '{count} strong', other: '{count} strong' },
+  countWeak: { one: '{count} weak', other: '{count} weak' },
+  countGaps: { one: '{count} gap', other: '{count} gaps' },
+  countNotRated: { one: '{count} not rated', other: '{count} not rated' },
+  typeFilter: 'Requirement type',
+  all: 'All',
+  emptyTitle: 'No requirements yet',
+  emptyBody: 'Add them below, or paste the job text in the Posting tab to extract them.',
+  allIgnored: 'The posting’s sections could not be recognised, so every line was set to “{ignored}”. Open the {ignored} filter and re-classify the lines that matter.',
+  fromSection: 'From: {section}',
+  deleteLabel: 'Delete requirement',
+  deleteConfirmTitle: 'Delete this requirement?',
+  delete: 'Delete',
+  type: 'Type',
+  howWellYouMatch: 'How well you match',
+  strong: 'Strong',
+  weak: 'Weak',
+  gap: 'Gap',
+  evidence: 'Evidence',
+  evidenceCount: 'Evidence ({count})',
+  aiReason: 'AI: {reason}',
+  deletedEntry: 'Deleted entry',
+  removeEvidence: 'Remove evidence',
+  addTitle: 'Add a requirement',
+  newPlaceholder: 'e.g. 3+ years of Python',
+  newLabel: 'New requirement',
+  newTypeLabel: 'Type of new requirement',
+  add: 'Add',
+  pickerTitle: 'Link evidence from your vault',
+  searchVault: 'Search your vault',
+  vaultEmptyTitle: 'Your vault is empty',
+  vaultEmptyBody: 'Add experience, skills and accomplishments in the Vault tab first.',
+  done: 'Done',
+};
+
+/** Accepted differences from the usual checks (see shared/i18n/check.ts), by message name. */
+export const exceptions: Exceptions = {
+  // "Type" is the usual French word for it.
+  same: { type: ['fr'] },
+};

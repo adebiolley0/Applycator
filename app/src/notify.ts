@@ -8,16 +8,11 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 export function scheduleNotificationSync() {
   if (!Capacitor.isNativePlatform()) return;
   clearTimeout(timer);
-  timer = setTimeout(() => void sync().catch((e) => console.warn('Notification sync failed', e)), 1500);
+  timer = setTimeout(() => void sync().catch((e) => console.warn('Notification sync failed', e)), 1500); // i18n-ignore: debug message
 }
 
 async function sync() {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
-  let permission = await LocalNotifications.checkPermissions();
-  if (permission.display === 'prompt' || permission.display === 'prompt-with-rationale') {
-    permission = await LocalNotifications.requestPermissions();
-  }
-  if (permission.display !== 'granted') return;
 
   const [applications, interviews, tasks, settings, companies] = await Promise.all([
     db.applications.toArray(),
@@ -32,6 +27,14 @@ async function sync() {
     const a = apps.get(id);
     return a ? `${a.title} · ${companyName.get(a.companyId) ?? ''}` : '';
   });
+
+  // The phone asks "allow notifications?" only once there is something to remind about (a deadline,
+  // an interview, a follow-up), never on first opening the app, where the question has no reason yet.
+  let permission = await LocalNotifications.checkPermissions();
+  if (planned.length && (permission.display === 'prompt' || permission.display === 'prompt-with-rationale')) {
+    permission = await LocalNotifications.requestPermissions();
+  }
+  if (permission.display !== 'granted') return;
 
   const pending = await LocalNotifications.getPending();
   if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });

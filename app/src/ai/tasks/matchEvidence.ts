@@ -2,6 +2,10 @@ import { z } from 'zod';
 import type { AiTask } from '../types';
 import type { Id, Requirement, Strength, VaultEntry } from '../../core/types';
 import { ENTRY_TYPES } from '../../core/domain';
+import { getLocale, type Locale } from '../../i18n';
+
+/** The person's language, named in English for the prompt. */
+const LANGUAGE_NAME: Record<Locale, string> = { en: 'English', fr: 'French', de: 'German', nl: 'Dutch', es: 'Spanish', it: 'Italian' }; // i18n-ignore: AI prompt
 
 export const EvidenceMatches = z.object({
   matches: z.array(
@@ -79,7 +83,8 @@ export function matchEvidenceTask(input: MatchInput): AiTask<EvidenceMatches> {
   return {
     name: 'match-evidence',
     system: SYSTEM,
-    prompt: `Role: ${input.title} at ${input.company}\n\n<requirements>\n${reqLines}\n</requirements>\n\n<vault>\n${entryLines || '(empty)'}\n</vault>`,
+    // The reasons are read by the person, so they come back in the app's language; requirements and entries stay as written.
+    prompt: `Role: ${input.title} at ${input.company}\n\n<requirements>\n${reqLines}\n</requirements>\n\n<vault>\n${entryLines || '(empty)'}\n</vault>\n\nWrite each reason in ${LANGUAGE_NAME[getLocale()]}.`, // i18n-ignore: AI prompt
     schema: matchSchema(reqs.length, entries.length),
     maxOutputTokens: 8000,
     effort: 'low',

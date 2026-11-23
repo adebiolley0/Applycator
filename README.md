@@ -1,69 +1,80 @@
 # Applycator
 
-Start, manage and track job applications. Applycator keeps all your career data in one place (a "vault"), reads job postings, works out what each application needs, and uses AI to help with tailored CVs, cover letters, form answers and recruiter emails.
+Start, manage and track job applications. Applycator keeps your career data in one place (a "vault"), reads job postings, works out what each application needs, and helps you write CVs, cover letters and form answers.
 
-**Status:** Phase 1 app implemented in [`app/`](app/) (standalone, no AI). See [Run it](#run-it).
-**Plan:** Phase 1 is a standalone tool (no AI) → Phase 2 AI assist (Mistral) → Phase 3 proactive AI.
+It runs as an **iOS app**, an **Android app** and a **web app** from one codebase, and keeps your data **in step across all your devices** through its own backend. It also still works with no account at all, entirely on one device.
+
+| Part | Where | What it is |
+|---|---|---|
+| App | [`app/`](app/) | React + TypeScript. The web app, and (wrapped with Capacitor) the iOS and Android apps |
+| Backend | [`server/`](server/) | Accounts, sync, encrypted storage, Google sign-in. Node 24, no native modules |
+| Contract | [`shared/`](shared/) | The API types both sides compile against |
+
+## Try it on your computer
+
+You need **Node 24.7 or newer** (`node --version`).
+
+```bash
+# 1. Build the web app
+cd app && npm install && npm run build
+
+# 2. Start the backend. It also serves the web app.
+cd ../server && npm install && npm start
+```
+
+Open **http://localhost:8787**. Create an account; the confirmation code is not emailed while testing, it is shown in the terminal and at **http://localhost:8787/dev/outbox**. Open the same address in a second browser (or a private window), sign in, and watch a change made in one appear in the other.
+
+Nothing needs configuring for this: the server creates its own secrets and database under `server/data/`. Delete that folder to start over.
+
+To work on the app with instant reload, run `npm run dev` in `app/` while the server runs, and open the address it prints.
+
+## The phone apps
+
+Both apps are the same web code inside a native shell. On the welcome screen they ask for the **server address**: use your computer's address on your network, for example `http://192.168.1.20:8787`, and start the server with `HOST=0.0.0.0 npm start` so that other devices can reach it.
+
+- **Android:** every push builds a debug APK (GitHub → Actions → *Build Android app* → `applycator-debug-apk`). Install it on the phone. To build yourself: `cd app && npm run android:sync && cd android && ./gradlew assembleDebug`.
+- **iOS:** needs a Mac with Xcode. `cd app && npm install && npm run ios:sync && npm run ios:open`, then press Run. Details, including running on your own iPhone: [docs/IOS.md](docs/IOS.md).
+
+To bake a server address into a build instead of typing it: `VITE_API_URL=https://your-server npm run build`.
+
+## Sign in with Google
+
+Everything for it is built and tested against a stand-in for Google. To switch it on you need your own Google credentials (two values): [docs/GOOGLE_SIGN_IN.md](docs/GOOGLE_SIGN_IN.md). Until then the button simply does not appear.
+
+## Tests
+
+```bash
+cd server && npm test          # 96 tests: accounts, sessions, sync, files, Google sign-in, hardening
+cd app && npm test             # unit tests + two simulated devices syncing through the real backend
+cd app && npm run build && npm run e2e   # real browsers (needs Playwright): local use; accounts and sync on two devices;
+                                         # and an accessibility audit of every screen (npm run a11y on its own)
+```
+
+## Documentation
 
 | Doc | What's in it |
 |---|---|
-| [docs/PRODUCT.md](docs/PRODUCT.md) | Vision, core concepts, user flows, MVP scope, roadmap |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack decision, components, data model, AI pipeline |
-| [docs/EMAIL.md](docs/EMAIL.md) | Email integration that only ever sees job-related mail |
-| [docs/JOB_SOURCES.md](docs/JOB_SOURCES.md) | How job postings are read from each ATS, with examples |
+| [docs/PRODUCT.md](docs/PRODUCT.md) | Vision, concepts, user flows, roadmap |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the pieces fit: local-first storage, sync, backend, decisions |
+| [docs/DESIGN.md](docs/DESIGN.md) | The design language: colours, type, components, rules |
+| [docs/I18N.md](docs/I18N.md) | The six languages: how translation works, the glossary, rules for translators |
+| [docs/SECURITY.md](docs/SECURITY.md) | Threats considered and how each is handled |
+| [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md) | What is stored, for how long, who can reach it, your users' rights |
+| [docs/GOOGLE_SIGN_IN.md](docs/GOOGLE_SIGN_IN.md) | Turning on Google sign-in |
+| [docs/IOS.md](docs/IOS.md) | Building and running the iOS app |
+| [server/README.md](server/README.md) | Running, configuring, backing up and operating the backend |
+| [docs/EMAIL.md](docs/EMAIL.md), [docs/JOB_SOURCES.md](docs/JOB_SOURCES.md) | Email integration plan; how postings are read |
 
-**Targets:** Desktop (main) · Android (Samsung Galaxy S23) · Web. **Language:** English first.
+## What the app does
 
-## Run it
+- **Applications:** pipeline at a glance, list / board / company views, a "Needs attention" agenda, filters
+- **New application:** paste a job link (Greenhouse, Lever and Ashby are read through their public APIs) or the job text; requirements, deadline and form questions are extracted
+- **Application folder:** requirements with evidence from your vault, items to submit, interviews, tasks, notes, people, files, the archived posting, a timeline
+- **Writing workspace:** autosave, character and word limits, named versions, compare, a locked copy of what you sent, context beside the text, export to PDF / Word / text
+- **Vault:** entries by type, documents (PDF text is read on the device), answer bank, quick-capture inbox
+- **Reminders, email templates, search, insights**
+- **AI assistance (optional):** classify a posting, extract vault entries from a CV, suggest evidence. Uses your own Anthropic or Mistral key, which stays on the device
+- **Accounts and sync:** email + password or Google, your devices listed and revocable, security activity, data export, account deletion
+- **Six languages:** English, French, German, Dutch, Spanish and Italian, following the device or chosen in Settings; emails and server messages too. Job postings in those languages are read as well as English ones
 
-```bash
-cd app
-npm install
-npm run dev        # open the printed address in a browser (use a phone-sized window)
-npm test           # unit tests (posting parser, job-site adapters, reminders)
-npm run build && npm run e2e   # end-to-end check in a phone-sized browser (needs Playwright)
-```
-
-### Install on an Android phone
-
-Every push builds a debug APK with GitHub Actions (workflow **Build Android app**).
-Open the latest run under the repository's **Actions** tab, download the `applycator-debug-apk`
-artifact, unzip it, and open `app-debug.apk` on the phone (allow "install unknown apps" when asked).
-
-To build locally instead (needs Android Studio / the Android SDK and JDK 21):
-
-```bash
-cd app
-npm run android:sync
-cd android && ./gradlew assembleDebug
-```
-
-## What Phase 1 includes
-
-- **Applications**: list, board and company views, "Needs attention" strip, filters
-- **New application**: paste a job link (Greenhouse, Lever and Ashby are read through their public
-  APIs; other pages through their embedded job data) or paste the job text; requirements, deadline
-  and form questions are extracted without AI
-- **Application folder**: overview, requirements with evidence from the vault, items to submit,
-  interviews, tasks, notes, people, files, archived posting, timeline
-- **Writing workspace**: autosave, character/word limits, named versions, compare, locked copy of
-  what was submitted, context panel (requirements, vault, answer bank, past answers, posting),
-  copy/share, cover letter export (PDF, Word, text)
-- **Vault**: entries by type, documents (PDF text is read on the device; select text to create an
-  entry), answer bank, quick-capture inbox
-- **Reminders** (deadlines, follow-ups, interviews, tasks) as phone notifications, email templates,
-  search with interview question log, insights
-
-Not built yet: Android share-sheet target ("Share to Applycator"), calendar view, adding
-interviews to the phone calendar, app lock, backup/export.
-
-## AI (Phase 2, in progress)
-
-Provider-agnostic layer in `app/src/ai`, with two providers: Anthropic (Claude Haiku 5.5 by default) and Mistral. Turn it on in
-**Settings → AI assistant**, paste an API key, tap **Test connection**. Available so far:
-
-- **Analyse with AI** (Requirements tab): classifies the posting's requirements.
-- **Suggest evidence** (Requirements tab): proposes vault entries and a strong/weak/gap rating per requirement.
-- **Extract entries with AI** (Vault → a document): turns a CV or cover letter into vault entries.
-
-Every AI result is shown for review before anything is saved.
+Not built yet: share-sheet target, calendar view, app lock, password-less sign-in, public deployment.

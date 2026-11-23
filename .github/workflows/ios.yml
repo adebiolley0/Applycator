@@ -1,0 +1,93 @@
+name: Build iOS app
+
+# Builds the app for the iOS Simulator (no signing needed) and starts it there, to prove the Xcode
+# project and its plugins compile and the app launches. macOS runners are costly, so this only
+# runs when the native side changes.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'app/ios/**'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/capacitor.config.ts'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build for the iOS Simulator
+        working-directory: app/ios/App
+        run: |
+          set -o pipefail   # a failed build must fail the step, not be hidden by "tail"
+          xcodebuild -version
+          xcodebuild build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tail -n 60
+      # Compiling is not running: start the app in a simulator, check it stays up, and keep a picture.
+      - name: Launch in a simulator
+        run: |
+          set -euo pipefail
+          APP=ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          # The newest iPhone simulator this Xcode can boot.
+          DEVICE=""
+          for UDID in $(xcrun simctl list devices available --json | python3 -c "
+          import json, sys
+          devices = json.load(sys.stdin)['devices']
+          for runtime in sorted((r for r in devices if 'iOS' in r), reverse=True):
+              phones = [d['udid'] for d in devices[runtime] if d['name'].startswith('iPhone')]
+              if phones: print(phones[0])
+          "); do
+            if xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b; then DEVICE="$UDID"; break; fi
+          done
+          test -n "$DEVICE"
+          WHERE=$(xcrun simctl list devices --json | python3 -c "
+          import json, sys
+          for runtime, devices in json.load(sys.stdin)['devices'].items():
+              for d in devices:
+                  if d['udid'] == sys.argv[1]:
+                      print(d['name'], '(' + runtime.split('.')[-1].replace('-', ' ', 1).replace('-', '.') + ')')
+          " "$DEVICE")
+          echo "Simulator: $WHERE"
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" app.applycator
+          sleep 20
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/ios-first-screen.png"
+          # Still running? A crash on launch would have ended the process.
+          xcrun simctl spawn "$DEVICE" launchctl list > "$RUNNER_TEMP/processes.txt"
+          grep app.applycator "$RUNNER_TEMP/processes.txt"
+          xcrun simctl shutdown "$DEVICE"
+          echo "The app started on **$WHERE** and was still running after 20 seconds. A picture of its first screen is in the artifact applycator-ios-first-screen." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: applycator-ios-first-screen
+          path: ${{ runner.temp }}/ios-first-screen.png
+          if-no-files-found: warn
+      - name: Package the simulator build
+        working-directory: app/ios/App/build/Build/Products/Debug-iphonesimulator
+        run: zip -qr "$RUNNER_TEMP/Applycator-simulator.zip" App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: applycator-ios-simulator
+          path: ${{ runner.temp }}/Applycator-simulator.zip
+          if-no-files-found: error

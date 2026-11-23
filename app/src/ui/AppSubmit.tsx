@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { FileText, PenLine, Plus, Send, Trash2 } from 'lucide-react';
 import { db, submitItem } from '../db';
 import type { Application, SubmitItem, SubmitKind, SubmitStatus, VaultDocument } from '../core/types';
 import { SUBMIT_KINDS, SUBMIT_STATUSES, countWords, fmtDate, isTextItem, uid } from '../core/domain';
-import { Empty, Select, Sheet, TextInput } from './common';
+import { Empty, ICON_SMALL, Select, Sheet, TextInput, confirmDialog } from './common';
+import { t } from '../i18n';
 
 const STATUS_CLASS: Record<SubmitStatus, string> = {
   todo: '',
@@ -27,37 +29,46 @@ export function SubmitTab({ app }: { app: Application }) {
   return (
     <div>
       {items.length > 0 && (
-        <p className="small muted">
-          {done} of {items.length} ready or submitted. Text items open in the writing workspace.
-        </p>
+        <>
+          <div className="bar" style={{ marginBottom: 8 }} aria-hidden>
+            <span style={{ width: `${(done / items.length) * 100}%` }} />
+          </div>
+          <p className="small muted">
+            {t('submit.progress', { done, total: items.length })}
+          </p>
+        </>
       )}
-      {items.length === 0 && <Empty title="Nothing to submit yet">Add the CV, cover letter and form questions this application asks for.</Empty>}
+      {items.length === 0 && (
+        <Empty icon={Send} title={t('submit.emptyTitle')}>
+          {t('submit.emptyBody')}
+        </Empty>
+      )}
       <div className="list">
         {items.map((item) => {
           const text = isTextItem(item.kind);
           const kind = SUBMIT_KINDS.find((k) => k.id === item.kind)?.label;
           return (
             <div key={item.id} className="card">
-              <div className="spread">
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <span className="card-title">{item.label}</span>
                 <span className={`badge ${STATUS_CLASS[item.status]}`}>{SUBMIT_STATUSES.find((s) => s.id === item.status)?.label}</span>
               </div>
               <div className="card-meta">
                 {[
                   kind,
-                  item.required ? 'Required' : 'Optional',
-                  text && item.content ? `${item.content.length} characters, ${countWords(item.content)} words` : '',
-                  item.charLimit ? `limit ${item.charLimit} characters` : '',
-                  item.wordLimit ? `limit ${item.wordLimit} words` : '',
-                  item.submittedAt ? `sent ${fmtDate(item.submittedAt)}` : '',
+                  item.required ? t('submit.required') : t('submit.optional'),
+                  text && item.content ? `${t('submit.characters', { count: item.content.length })}, ${t('submit.words', { count: countWords(item.content) })}` : '',
+                  item.charLimit ? t('submit.charLimit', { count: item.charLimit }) : '',
+                  item.wordLimit ? t('submit.wordLimit', { count: item.wordLimit }) : '',
+                  item.submittedAt ? t('submit.sentOn', { date: fmtDate(item.submittedAt) }) : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </div>
               {!text && (item.kind === 'cv' || item.kind === 'file') && (
                 <select
-                  style={{ marginTop: 8 }}
-                  aria-label={`Document for ${item.label}`}
+                  style={{ marginTop: 10 }}
+                  aria-label={t('submit.documentFor', { item: item.label })}
                   value={item.documentId ?? ''}
                   onChange={(e) =>
                     db.submitItems.update(item.id, {
@@ -66,7 +77,7 @@ export function SubmitTab({ app }: { app: Application }) {
                     })
                   }
                 >
-                  <option value="">{docs.length ? 'Choose which document you send…' : 'No documents in your vault yet'}</option>
+                  <option value="">{docs.length ? t('submit.chooseDocument') : t('submit.noDocuments')}</option>
                   {docs
                     .filter((d) => item.kind !== 'cv' || d.kind === 'cv')
                     .map((d) => (
@@ -76,15 +87,16 @@ export function SubmitTab({ app }: { app: Application }) {
                     ))}
                 </select>
               )}
-              <div className="row-wrap" style={{ marginTop: 8 }}>
+              <div className="row-wrap" style={{ marginTop: 10 }}>
                 {text && (
                   <Link className="btn btn-primary btn-small" to={`/app/${app.id}/write/${item.id}`}>
-                    {item.content ? 'Open draft' : 'Start writing'}
+                    {item.content ? <FileText {...ICON_SMALL} aria-hidden /> : <PenLine {...ICON_SMALL} aria-hidden />}
+                    {item.content ? t('submit.openDraft') : t('submit.startWriting')}
                   </Link>
                 )}
                 <select
-                  style={{ width: 'auto', minHeight: 36, padding: '4px 8px', fontSize: '0.85rem' }}
-                  aria-label={`Status of ${item.label}`}
+                  className="select-compact"
+                  aria-label={t('submit.statusOf', { item: item.label })}
                   value={item.status}
                   onChange={(e) => setStatus(item, e.target.value as SubmitStatus)}
                 >
@@ -95,15 +107,16 @@ export function SubmitTab({ app }: { app: Application }) {
                   ))}
                 </select>
                 <button
-                  className="icon-btn"
-                  aria-label={`Delete ${item.label}`}
+                  className="icon-btn small"
+                  style={{ marginLeft: 'auto' }}
+                  aria-label={t('submit.deleteLabel', { item: item.label })}
                   onClick={async () => {
-                    if (!confirm(`Delete “${item.label}” and its drafts?`)) return;
+                    if (!(await confirmDialog({ title: t('submit.deleteTitle', { item: item.label }), message: t('submit.deleteMessage'), confirmLabel: t('submit.delete'), danger: true }))) return;
                     await db.versions.where('itemId').equals(item.id).delete();
                     await db.submitItems.delete(item.id);
                   }}
                 >
-                  🗑
+                  <Trash2 {...ICON_SMALL} />
                 </button>
               </div>
             </div>
@@ -111,7 +124,8 @@ export function SubmitTab({ app }: { app: Application }) {
         })}
       </div>
       <button className="btn btn-block" style={{ marginTop: 12 }} onClick={() => setAdding(true)}>
-        ＋ Add item
+        <Plus {...ICON_SMALL} aria-hidden />
+        {t('submit.addItem')}
       </button>
       {adding && <AddItemSheet applicationId={app.id} order={items.length} onClose={() => setAdding(false)} />}
     </div>
@@ -143,27 +157,27 @@ function AddItemSheet(props: { applicationId: string; order: number; onClose: ()
   }
 
   return (
-    <Sheet title="Add item to submit" onClose={props.onClose}>
-      <Select label="Type" value={kind} onChange={setKind} options={SUBMIT_KINDS} />
+    <Sheet title={t('submit.addTitle')} onClose={props.onClose}>
+      <Select label={t('submit.type')} value={kind} onChange={setKind} options={SUBMIT_KINDS} />
       <TextInput
-        label={kind === 'question' ? 'Question (as written on the form)' : 'Label'}
+        label={kind === 'question' ? t('submit.questionLabel') : t('submit.label')}
         value={label}
         onChange={setLabel}
-        placeholder={kind === 'question' ? 'Why do you want to work here?' : fallback}
+        placeholder={kind === 'question' ? t('submit.questionPlaceholder') : fallback}
         autoFocus
       />
       {isTextItem(kind) && (
         <div className="grid-2">
-          <TextInput label="Character limit" type="number" value={charLimit} onChange={setCharLimit} placeholder="none" />
-          <TextInput label="Word limit" type="number" value={wordLimit} onChange={setWordLimit} placeholder="none" />
+          <TextInput label={t('submit.charLimitLabel')} type="number" value={charLimit} onChange={setCharLimit} placeholder={t('submit.none')} />
+          <TextInput label={t('submit.wordLimitLabel')} type="number" value={wordLimit} onChange={setWordLimit} placeholder={t('submit.none')} />
         </div>
       )}
       <label className="check-row">
         <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
-        <span>Required</span>
+        <span>{t('submit.required')}</span>
       </label>
       <button className="btn btn-primary btn-block" onClick={add}>
-        Add
+        {t('submit.add')}
       </button>
     </Sheet>
   );

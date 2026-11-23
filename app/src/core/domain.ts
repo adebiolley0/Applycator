@@ -1,17 +1,27 @@
 import type { DocKind, EntryType, RequirementKind, Status, SubmitKind, SubmitStatus } from './types';
+import { formatTag, t, type MessageKey } from '../i18n';
 
-export const STATUSES: { id: Status; label: string; closed: boolean }[] = [
-  { id: 'saved', label: 'Saved', closed: false },
-  { id: 'preparing', label: 'Preparing', closed: false },
-  { id: 'applied', label: 'Applied', closed: false },
-  { id: 'screening', label: 'Screening', closed: false },
-  { id: 'interviewing', label: 'Interviewing', closed: false },
-  { id: 'offer', label: 'Offer', closed: false },
-  { id: 'accepted', label: 'Accepted', closed: true },
-  { id: 'rejected', label: 'Rejected', closed: true },
-  { id: 'withdrawn', label: 'Withdrawn', closed: true },
-  { id: 'ghosted', label: 'Ghosted', closed: true },
-  { id: 'closed', label: 'Closed (posting removed)', closed: true },
+// Labels are getters, so they are looked up in the current language each time they are read
+// (never at import time), and existing `x.label` reads follow the language.
+
+/** `{ id, label }` with the label read in the current language, plus any other (fixed) properties. */
+function labelled<I extends string, X extends object = object>(id: I, key: MessageKey, extra?: X): { id: I; readonly label: string } & X {
+  const item = { id, ...extra } as { id: I } & X;
+  return Object.defineProperty(item, 'label', { get: () => t(key), enumerable: true }) as { id: I; readonly label: string } & X;
+}
+
+export const STATUSES: { id: Status; readonly label: string; closed: boolean }[] = [
+  labelled('saved', 'domain.statusSaved', { closed: false }),
+  labelled('preparing', 'domain.statusPreparing', { closed: false }),
+  labelled('applied', 'domain.statusApplied', { closed: false }),
+  labelled('screening', 'domain.statusScreening', { closed: false }),
+  labelled('interviewing', 'domain.statusInterviewing', { closed: false }),
+  labelled('offer', 'domain.statusOffer', { closed: false }),
+  labelled('accepted', 'domain.statusAccepted', { closed: true }),
+  labelled('rejected', 'domain.statusRejected', { closed: true }),
+  labelled('withdrawn', 'domain.statusWithdrawn', { closed: true }),
+  labelled('ghosted', 'domain.statusGhosted', { closed: true }),
+  labelled('closed', 'domain.statusClosed', { closed: true }),
 ];
 
 export const statusLabel = (s: Status) => STATUSES.find((x) => x.id === s)?.label ?? s;
@@ -20,172 +30,158 @@ export const ACTIVE_STATUSES = STATUSES.filter((s) => !s.closed).map((s) => s.id
 /** Statuses where we are waiting for the company to answer. */
 export const WAITING_STATUSES: Status[] = ['applied', 'screening', 'interviewing'];
 
-export const REQ_KINDS: { id: RequirementKind; label: string }[] = [
-  { id: 'must', label: 'Must-have' },
-  { id: 'nice', label: 'Nice-to-have' },
-  { id: 'responsibility', label: 'Responsibility' },
-  { id: 'logistics', label: 'Logistics' },
-  { id: 'ignore', label: 'Ignored' },
+export const REQ_KINDS: { id: RequirementKind; readonly label: string }[] = [
+  labelled('must', 'domain.reqMust'),
+  labelled('nice', 'domain.reqNice'),
+  labelled('responsibility', 'domain.reqResponsibility'),
+  labelled('logistics', 'domain.reqLogistics'),
+  labelled('ignore', 'domain.reqIgnored'),
 ];
 
-export const SUBMIT_KINDS: { id: SubmitKind; label: string; text: boolean }[] = [
-  { id: 'cv', label: 'CV', text: false },
-  { id: 'cover_letter', label: 'Cover letter', text: true },
-  { id: 'question', label: 'Form question', text: true },
-  { id: 'file', label: 'File', text: false },
-  { id: 'other', label: 'Other', text: false },
+export const SUBMIT_KINDS: { id: SubmitKind; readonly label: string; text: boolean }[] = [
+  labelled('cv', 'domain.kindCv', { text: false }),
+  labelled('cover_letter', 'domain.kindCoverLetter', { text: true }),
+  labelled('question', 'domain.kindFormQuestion', { text: true }),
+  labelled('file', 'domain.kindFile', { text: false }),
+  labelled('other', 'domain.kindOther', { text: false }),
 ];
 export const isTextItem = (k: SubmitKind) => SUBMIT_KINDS.find((x) => x.id === k)?.text ?? false;
 
-export const SUBMIT_STATUSES: { id: SubmitStatus; label: string }[] = [
-  { id: 'todo', label: 'To do' },
-  { id: 'draft', label: 'Draft' },
-  { id: 'ready', label: 'Ready' },
-  { id: 'submitted', label: 'Submitted' },
+export const SUBMIT_STATUSES: { id: SubmitStatus; readonly label: string }[] = [
+  labelled('todo', 'domain.submitTodo'),
+  labelled('draft', 'domain.submitDraft'),
+  labelled('ready', 'domain.submitReady'),
+  labelled('submitted', 'domain.submitSubmitted'),
 ];
 
-export const DOC_KINDS: { id: DocKind; label: string }[] = [
-  { id: 'cv', label: 'CV' },
-  { id: 'cover_letter', label: 'Cover letter' },
-  { id: 'diploma', label: 'Diploma' },
-  { id: 'certificate', label: 'Certificate' },
-  { id: 'reference', label: 'Reference' },
-  { id: 'other', label: 'Other' },
+export const DOC_KINDS: { id: DocKind; readonly label: string }[] = [
+  labelled('cv', 'domain.kindCv'),
+  labelled('cover_letter', 'domain.kindCoverLetter'),
+  labelled('diploma', 'domain.kindDiploma'),
+  labelled('certificate', 'domain.kindCertificate'),
+  labelled('reference', 'domain.kindReference'),
+  labelled('other', 'domain.kindOther'),
 ];
 
-export const INTERVIEW_TYPES = [
-  'Recruiter screen',
-  'Hiring manager',
-  'Technical (coding)',
-  'Technical (domain)',
-  'System design',
-  'Take-home',
-  'Presentation',
-  'Behavioural',
-  'Team fit',
-  'Onsite / loop',
-  'Reference check',
-  'Other',
+/** Interview types by their stored (English) name, with the message that translates each. */
+const INTERVIEW_TYPE_KEYS: [string, MessageKey][] = [
+  ['Recruiter screen', 'domain.interviewRecruiterScreen'], // i18n-ignore: stored value
+  ['Hiring manager', 'domain.interviewHiringManager'], // i18n-ignore: stored value
+  ['Technical (coding)', 'domain.interviewTechnicalCoding'], // i18n-ignore: stored value
+  ['Technical (domain)', 'domain.interviewTechnicalDomain'], // i18n-ignore: stored value
+  ['System design', 'domain.interviewSystemDesign'], // i18n-ignore: stored value
+  ['Take-home', 'domain.interviewTakeHome'], // i18n-ignore: stored value
+  ['Presentation', 'domain.interviewPresentation'], // i18n-ignore: stored value
+  ['Behavioural', 'domain.interviewBehavioural'], // i18n-ignore: stored value
+  ['Team fit', 'domain.interviewTeamFit'], // i18n-ignore: stored value
+  ['Onsite / loop', 'domain.interviewOnsite'], // i18n-ignore: stored value
+  ['Reference check', 'domain.interviewReferenceCheck'], // i18n-ignore: stored value
+  ['Other', 'domain.interviewOther'], // i18n-ignore: stored value
 ];
+const INTERVIEW_TYPE_KEY = new Map(INTERVIEW_TYPE_KEYS);
+
+/** The interview types, by their English names: these are stored in the data. Show them with interviewTypeLabel(). */
+export const INTERVIEW_TYPES: string[] = INTERVIEW_TYPE_KEYS.map(([name]) => name);
+
+/**
+ * The interview type as shown to the person. Interviews store the English name of their type
+ * (it is data, shared between devices that may use different languages); this translates it.
+ * A type the person typed in themselves is shown as typed.
+ */
+export const interviewTypeLabel = (type: string): string => {
+  const key = INTERVIEW_TYPE_KEY.get(type);
+  return key ? t(key) : type;
+};
 
 export interface FieldDef {
   key: string;
-  label: string;
+  readonly label: string;
   type?: 'text' | 'date' | 'month' | 'url' | 'textarea';
 }
 
-export const ENTRY_TYPES: Record<
-  EntryType,
-  { label: string; plural: string; titleLabel: string; bodyLabel: string; fields: FieldDef[] }
-> = {
-  experience: {
-    label: 'Experience',
-    plural: 'Experience',
-    titleLabel: 'Role',
-    bodyLabel: 'Description',
-    fields: [
-      { key: 'company', label: 'Company' },
-      { key: 'location', label: 'Location' },
-      { key: 'start', label: 'Start', type: 'month' },
-      { key: 'end', label: 'End (empty = current)', type: 'month' },
-    ],
+const field = (key: string, label: MessageKey, type?: FieldDef['type']): FieldDef => ({
+  key,
+  get label() {
+    return t(label);
   },
-  accomplishment: {
-    label: 'Accomplishment',
-    plural: 'Accomplishments',
-    titleLabel: 'Title',
-    bodyLabel: 'What you did (situation, action)',
-    fields: [
-      { key: 'result', label: 'Result', type: 'textarea' },
-      { key: 'metric', label: 'Metric (e.g. −40% latency)' },
-      { key: 'context', label: 'Where (job / project)' },
-      { key: 'date', label: 'When', type: 'month' },
-    ],
+  ...(type ? { type } : {}),
+});
+
+interface EntryTypeDef {
+  readonly label: string;
+  readonly plural: string;
+  readonly titleLabel: string;
+  readonly bodyLabel: string;
+  fields: FieldDef[];
+}
+
+const entryType = (label: MessageKey, plural: MessageKey, titleLabel: MessageKey, bodyLabel: MessageKey, fields: FieldDef[]): EntryTypeDef => ({
+  get label() {
+    return t(label);
   },
-  project: {
-    label: 'Project',
-    plural: 'Projects',
-    titleLabel: 'Name',
-    bodyLabel: 'Description',
-    fields: [
-      { key: 'role', label: 'Your role' },
-      { key: 'tech', label: 'Tech / methods' },
-      { key: 'link', label: 'Link', type: 'url' },
-      { key: 'start', label: 'Start', type: 'month' },
-      { key: 'end', label: 'End', type: 'month' },
-    ],
+  get plural() {
+    return t(plural);
   },
-  skill: {
-    label: 'Skill',
-    plural: 'Skills',
-    titleLabel: 'Skill',
-    bodyLabel: 'Evidence / notes',
-    fields: [
-      { key: 'category', label: 'Category (technical, language, soft…)' },
-      { key: 'level', label: 'Level' },
-    ],
+  get titleLabel() {
+    return t(titleLabel);
   },
-  education: {
-    label: 'Education',
-    plural: 'Education',
-    titleLabel: 'Degree',
-    bodyLabel: 'Notes (thesis, courses…)',
-    fields: [
-      { key: 'field', label: 'Field' },
-      { key: 'school', label: 'School' },
-      { key: 'start', label: 'Start', type: 'month' },
-      { key: 'end', label: 'End', type: 'month' },
-      { key: 'grade', label: 'Grade' },
-    ],
+  get bodyLabel() {
+    return t(bodyLabel);
   },
-  award: {
-    label: 'Award',
-    plural: 'Awards',
-    titleLabel: 'Name',
-    bodyLabel: 'Description',
-    fields: [
-      { key: 'issuer', label: 'Issuer' },
-      { key: 'date', label: 'Date', type: 'month' },
-    ],
-  },
-  publication: {
-    label: 'Publication / talk',
-    plural: 'Publications & talks',
-    titleLabel: 'Title',
-    bodyLabel: 'Summary',
-    fields: [
-      { key: 'venue', label: 'Venue' },
-      { key: 'date', label: 'Date', type: 'month' },
-      { key: 'coauthors', label: 'Co-authors' },
-      { key: 'link', label: 'Link', type: 'url' },
-    ],
-  },
-  certification: {
-    label: 'Certification',
-    plural: 'Certifications',
-    titleLabel: 'Name',
-    bodyLabel: 'Notes',
-    fields: [
-      { key: 'issuer', label: 'Issuer' },
-      { key: 'date', label: 'Date', type: 'month' },
-      { key: 'expiry', label: 'Expiry', type: 'month' },
-      { key: 'link', label: 'Credential link', type: 'url' },
-    ],
-  },
-  story: {
-    label: 'Story',
-    plural: 'Stories (about me)',
-    titleLabel: 'Title',
-    bodyLabel: 'Story',
-    fields: [],
-  },
-  logistics: {
-    label: 'Logistics',
-    plural: 'Logistics',
-    titleLabel: 'Item (e.g. Work authorisation)',
-    bodyLabel: 'Details',
-    fields: [{ key: 'value', label: 'Value' }],
-  },
+  fields,
+});
+
+export const ENTRY_TYPES: Record<EntryType, EntryTypeDef> = {
+  experience: entryType('domain.experience', 'domain.experiencePlural', 'domain.experienceTitle', 'domain.fieldDescription', [
+    field('company', 'domain.experienceCompany'),
+    field('location', 'domain.experienceLocation'),
+    field('start', 'domain.fieldStart', 'month'),
+    field('end', 'domain.experienceEnd', 'month'),
+  ]),
+  accomplishment: entryType('domain.accomplishment', 'domain.accomplishmentPlural', 'domain.fieldTitle', 'domain.accomplishmentBody', [
+    field('result', 'domain.accomplishmentResult', 'textarea'),
+    field('metric', 'domain.accomplishmentMetric'),
+    field('context', 'domain.accomplishmentContext'),
+    field('date', 'domain.accomplishmentDate', 'month'),
+  ]),
+  project: entryType('domain.project', 'domain.projectPlural', 'domain.fieldName', 'domain.fieldDescription', [
+    field('role', 'domain.projectRole'),
+    field('tech', 'domain.projectTech'),
+    field('link', 'domain.fieldLink', 'url'),
+    field('start', 'domain.fieldStart', 'month'),
+    field('end', 'domain.fieldEnd', 'month'),
+  ]),
+  skill: entryType('domain.skill', 'domain.skillPlural', 'domain.skill', 'domain.skillBody', [
+    field('category', 'domain.skillCategory'),
+    field('level', 'domain.skillLevel'),
+  ]),
+  education: entryType('domain.education', 'domain.educationPlural', 'domain.educationTitle', 'domain.educationBody', [
+    field('field', 'domain.educationField'),
+    field('school', 'domain.educationSchool'),
+    field('start', 'domain.fieldStart', 'month'),
+    field('end', 'domain.fieldEnd', 'month'),
+    field('grade', 'domain.educationGrade'),
+  ]),
+  award: entryType('domain.award', 'domain.awardPlural', 'domain.fieldName', 'domain.fieldDescription', [
+    field('issuer', 'domain.fieldIssuer'),
+    field('date', 'domain.fieldDate', 'month'),
+  ]),
+  publication: entryType('domain.publication', 'domain.publicationPlural', 'domain.fieldTitle', 'domain.publicationBody', [
+    field('venue', 'domain.publicationVenue'),
+    field('date', 'domain.fieldDate', 'month'),
+    field('coauthors', 'domain.publicationCoauthors'),
+    field('link', 'domain.fieldLink', 'url'),
+  ]),
+  certification: entryType('domain.certification', 'domain.certificationPlural', 'domain.fieldName', 'domain.fieldNotes', [
+    field('issuer', 'domain.fieldIssuer'),
+    field('date', 'domain.fieldDate', 'month'),
+    field('expiry', 'domain.certificationExpiry', 'month'),
+    field('link', 'domain.certificationLink', 'url'),
+  ]),
+  story: entryType('domain.story', 'domain.storyPlural', 'domain.fieldTitle', 'domain.story', []),
+  logistics: entryType('domain.logistics', 'domain.logisticsPlural', 'domain.logisticsTitle', 'domain.logisticsBody', [
+    field('value', 'domain.logisticsValue'),
+  ]),
 };
 
 export const ENTRY_TYPE_ORDER = Object.keys(ENTRY_TYPES) as EntryType[];
@@ -203,9 +199,9 @@ export function fmtDate(iso?: string, withTime = false): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = d.toLocaleDateString(formatTag(), { day: 'numeric', month: 'short', year: 'numeric' });
   if (!withTime) return date;
-  return `${date}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${date}, ${d.toLocaleTimeString(formatTag(), { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 /** Whole days from a to b (b − a), comparing calendar days in local time. */

@@ -2,15 +2,23 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, logEvent } from '../db';
 import type { Application, Company, Interview, InterviewOutcome } from '../core/types';
-import { INTERVIEW_TYPES, fmtDate, nowIso, uid } from '../core/domain';
-import { Empty, Field, Select, Sheet, TextArea, TextInput, fromDateTimeInput, toDateTimeInput, useDraft } from './common';
+import { INTERVIEW_TYPES, fmtDate, interviewTypeLabel, nowIso, uid } from '../core/domain';
+import { t, type MessageKey } from '../i18n';
+import { MessagesSquare, Plus, X } from 'lucide-react';
+import { Empty, Field, ICON_SMALL, Select, Sheet, TextArea, TextInput, confirmDialog, fromDateTimeInput, toDateTimeInput, useDraft } from './common';
 import { EmailSheet } from './ApplicationPage';
 
-const OUTCOMES: { id: InterviewOutcome; label: string }[] = [
-  { id: 'pending', label: 'Pending' },
-  { id: 'passed', label: 'Passed' },
-  { id: 'rejected', label: 'Rejected' },
-];
+const OUTCOME_LABEL: Record<InterviewOutcome, MessageKey> = {
+  pending: 'interviews.outcomePending',
+  passed: 'interviews.outcomePassed',
+  rejected: 'interviews.outcomeRejected',
+};
+const OUTCOME_LOG: Record<InterviewOutcome, MessageKey> = {
+  pending: 'interviews.loggedPending',
+  passed: 'interviews.loggedPassed',
+  rejected: 'interviews.loggedRejected',
+};
+const outcomeOptions = () => (Object.keys(OUTCOME_LABEL) as InterviewOutcome[]).map((id) => ({ id, label: t(OUTCOME_LABEL[id]) }));
 
 const blank = (applicationId: string): Interview => ({
   id: uid(),
@@ -34,27 +42,29 @@ export function InterviewsTab({ app, company }: { app: Application; company?: Co
   return (
     <div>
       {sorted.length === 0 && (
-        <Empty title="No interviews yet">Add each round here: schedule, preparation, the questions you were asked, and your debrief.</Empty>
+        <Empty icon={MessagesSquare} title={t('interviews.emptyTitle')}>
+          {t('interviews.emptyBody')}
+        </Empty>
       )}
       <div className="list">
         {sorted.map((iv, i) => {
           const prepDone = iv.prep.filter((p) => p.done).length;
           return (
             <button key={iv.id} className="card" onClick={() => setEditing({ interview: iv, isNew: false })}>
-              <div className="spread">
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <span className="card-title">
-                  Round {i + 1}: {iv.type}
+                  {t('interviews.roundTitle', { number: i + 1, type: interviewTypeLabel(iv.type) })}
                 </span>
                 <span className={`badge ${iv.outcome === 'passed' ? 'badge-good' : iv.outcome === 'rejected' ? 'badge-bad' : ''}`}>
-                  {OUTCOMES.find((o) => o.id === iv.outcome)?.label}
+                  {t(OUTCOME_LABEL[iv.outcome])}
                 </span>
               </div>
               <div className="card-meta">
                 {[
-                  iv.at ? fmtDate(iv.at, true) : 'Not scheduled',
+                  iv.at ? fmtDate(iv.at, true) : t('interviews.notScheduled'),
                   iv.interviewers,
-                  iv.prep.length ? `prep ${prepDone}/${iv.prep.length}` : '',
-                  iv.debrief ? 'debrief written' : '',
+                  iv.prep.length ? t('interviews.prepProgress', { done: prepDone, total: iv.prep.length }) : '',
+                  iv.debrief ? t('interviews.debriefWritten') : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -64,7 +74,8 @@ export function InterviewsTab({ app, company }: { app: Application; company?: Co
         })}
       </div>
       <button className="btn btn-block" style={{ marginTop: 12 }} onClick={() => setEditing({ interview: blank(app.id), isNew: true })}>
-        ＋ Add interview
+        <Plus {...ICON_SMALL} aria-hidden />
+        {t('interviews.addInterview')}
       </button>
       {editing && (
         <InterviewSheet key={editing.interview.id} app={app} company={company} initial={editing.interview} isNew={editing.isNew} onClose={() => setEditing(undefined)} />
@@ -81,9 +92,10 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
   async function save() {
     await db.interviews.put(iv);
     if (props.isNew) {
-      await logEvent(iv.applicationId, 'interview', `Interview added: ${iv.type}${iv.at ? ` on ${fmtDate(iv.at, true)}` : ''}`);
+      const type = interviewTypeLabel(iv.type);
+      await logEvent(iv.applicationId, 'interview', iv.at ? t('interviews.loggedAddedOn', { type, date: fmtDate(iv.at, true) }) : t('interviews.loggedAdded', { type }));
     } else if (iv.outcome !== props.initial.outcome) {
-      await logEvent(iv.applicationId, 'interview', `Interview ${iv.type}: ${iv.outcome}`);
+      await logEvent(iv.applicationId, 'interview', t(OUTCOME_LOG[iv.outcome], { type: interviewTypeLabel(iv.type) }));
     }
     await db.applications.update(iv.applicationId, { updatedAt: nowIso(), lastContactAt: nowIso() });
     props.onClose();
@@ -96,23 +108,23 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
   };
 
   return (
-    <Sheet title={props.isNew ? 'Add interview' : 'Interview'} onClose={props.onClose} wide>
-      <Select label="Type" value={iv.type} onChange={(type) => patch({ type })} options={INTERVIEW_TYPES.map((t) => ({ id: t, label: t }))} />
-      <div className="grid-2">
-        <Field label="Date and time">
+    <Sheet title={props.isNew ? t('interviews.addInterview') : t('interviews.interview')} onClose={props.onClose} wide>
+      <Select label={t('interviews.type')} value={iv.type} onChange={(type) => patch({ type })} options={INTERVIEW_TYPES.map((name) => ({ id: name, label: interviewTypeLabel(name) }))} />
+      <div className="grid-2 stack-narrow">
+        <Field label={t('interviews.dateTime')}>
           <input type="datetime-local" value={toDateTimeInput(iv.at)} onChange={(e) => patch({ at: fromDateTimeInput(e.target.value) })} />
         </Field>
         <TextInput
-          label="Duration (minutes)"
+          label={t('interviews.duration')}
           type="number"
           value={iv.durationMin ? String(iv.durationMin) : ''}
           onChange={(v) => patch({ durationMin: Number(v) || undefined })}
         />
       </div>
-      <TextInput label="Where (address or video link)" value={iv.location} onChange={(location) => patch({ location })} />
-      <TextInput label="Interviewers" value={iv.interviewers} onChange={(interviewers) => patch({ interviewers })} placeholder="Names and roles" />
+      <TextInput label={t('interviews.where')} value={iv.location} onChange={(location) => patch({ location })} />
+      <TextInput label={t('interviews.interviewers')} value={iv.interviewers} onChange={(interviewers) => patch({ interviewers })} placeholder={t('interviews.interviewersPlaceholder')} />
 
-      <h3>Preparation</h3>
+      <h3>{t('interviews.preparation')}</h3>
       {iv.prep.map((p, i) => (
         <div key={i} className="check-row">
           <input
@@ -122,8 +134,8 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
             onChange={() => patch({ prep: iv.prep.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })}
           />
           <span className={`grow ${p.done ? 'done' : ''}`}>{p.text}</span>
-          <button className="icon-btn" aria-label="Remove" onClick={() => patch({ prep: iv.prep.filter((_, j) => j !== i) })}>
-            ✕
+          <button className="icon-btn small" aria-label={t('interviews.remove')} onClick={() => patch({ prep: iv.prep.filter((_, j) => j !== i) })}>
+            <X {...ICON_SMALL} />
           </button>
         </div>
       ))}
@@ -131,57 +143,57 @@ function InterviewSheet(props: { app: Application; company?: Company; initial: I
         <input
           className="grow"
           value={prepText}
-          aria-label="New preparation item"
-          placeholder="Topic to review, story to prepare, question to ask…"
+          aria-label={t('interviews.newPrepLabel')}
+          placeholder={t('interviews.prepPlaceholder')}
           onChange={(e) => setPrepText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addPrep()}
         />
         <button className="btn" onClick={addPrep}>
-          Add
+          {t('interviews.add')}
         </button>
       </div>
 
-      <h3>After the interview</h3>
+      <h3>{t('interviews.afterTitle')}</h3>
       <TextArea
-        label="Questions you were asked (one per line)"
+        label={t('interviews.questionsLabel')}
         value={iv.questionsAsked}
         onChange={(questionsAsked) => patch({ questionsAsked })}
-        hint="These are collected in Search, across all your interviews."
+        hint={t('interviews.questionsHint')}
       />
-      <TextArea label="Debrief: what went well, what didn't, what you promised" value={iv.debrief} onChange={(debrief) => patch({ debrief })} rows={4} />
+      <TextArea label={t('interviews.debriefLabel')} value={iv.debrief} onChange={(debrief) => patch({ debrief })} rows={4} />
       <div className="grid-2">
         <Select
-          label="How did it go?"
+          label={t('interviews.howDidItGo')}
           value={String(iv.rating ?? '')}
           onChange={(v) => patch({ rating: Number(v) || undefined })}
-          options={[{ id: '', label: 'Not rated' }, ...[1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: '★'.repeat(n) }))]}
+          options={[{ id: '', label: t('interviews.notRated') }, ...[1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: '★'.repeat(n) }))]}
         />
-        <Select label="Outcome" value={iv.outcome} onChange={(outcome) => patch({ outcome })} options={OUTCOMES} />
+        <Select label={t('interviews.outcome')} value={iv.outcome} onChange={(outcome) => patch({ outcome })} options={outcomeOptions()} />
       </div>
       <label className="check-row">
         <input type="checkbox" checked={iv.thankYouSent} onChange={(e) => patch({ thankYouSent: e.target.checked })} />
-        <span>Thank-you note sent</span>
+        <span>{t('interviews.thankYouSent')}</span>
       </label>
       {!props.isNew && !iv.thankYouSent && (
         <button className="btn btn-block" style={{ marginBottom: 8 }} onClick={() => setEmail(true)}>
-          Write thank-you email
+          {t('interviews.writeThankYou')}
         </button>
       )}
 
-      <div className="row">
+      <div className="sheet-foot">
         <button className="btn btn-primary grow" onClick={save}>
-          Save
+          {t('interviews.save')}
         </button>
         {!props.isNew && (
           <button
             className="btn btn-danger"
             onClick={async () => {
-              if (!confirm('Delete this interview?')) return;
+              if (!(await confirmDialog({ title: t('interviews.deleteTitle'), message: t('interviews.deleteMessage'), confirmLabel: t('interviews.delete'), danger: true }))) return;
               await db.interviews.delete(iv.id);
               props.onClose();
             }}
           >
-            Delete
+            {t('interviews.delete')}
           </button>
         )}
       </div>

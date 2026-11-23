@@ -1,0 +1,33 @@
+import type { Translation } from '../../../../../shared/i18n/check.ts';
+import type en from '../en/settings.ts';
+
+export default {
+  onlyOnDevice: 'Uniquement sur cet appareil',
+  guestCardBody: 'Créez un compte pour garder une copie en sécurité et utiliser Applycator sur votre téléphone et votre ordinateur. Ce que vous avez ici vous suit.',
+  searchEverything: 'Tout rechercher',
+  aboutYou: 'À propos de vous',
+  aboutYouHint: 'Utilisé dans les e-mails et en haut des lettres exportées.',
+  fullName: 'Nom complet',
+  email: 'E-mail',
+  phone: 'Téléphone',
+  address: 'Ville / adresse',
+  links: 'Liens (LinkedIn, GitHub, site web)',
+  reminders: 'Rappels',
+  followUpDays: 'Relancer après (jours depuis la candidature, séparés par des virgules)',
+  enterDays: 'Saisissez au moins un nombre de jours',
+  ghostDays: 'Proposer « Sans réponse » après (jours sans nouvelles)',
+  emailTemplates: 'Modèles d’e-mails',
+  placeholders: 'Variables : {list}',
+  subject: 'Objet',
+  message: 'Message',
+  resetTitle: 'Réinitialiser les modèles d’e-mails ?',
+  resetMessage: 'Les six modèles reprennent leur formulation d’origine.',
+  reset: 'Réinitialiser',
+  resetTemplates: 'Réinitialiser les modèles',
+  thisDevice: 'Cet appareil',
+  guestDeviceHint: 'Vos données sont stockées uniquement ici. Il n’en existe aucune copie : effacer les données de l’application ou la désinstaller supprime tout.',
+  eraseTitle: 'Tout supprimer sur cet appareil ?',
+  eraseMessage: 'Votre coffre, vos candidatures et vos brouillons seront effacés. Cette action est irréversible.',
+  eraseConfirm: 'Tout supprimer',
+  deleteAllData: 'Supprimer toutes les données',
+} satisfies Translation<typeof en>;
