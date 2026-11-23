@@ -1,4 +1,6 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/exporting.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  letterFileName: 'carta-de-presentacion',
+} satisfies Translation<typeof en>;

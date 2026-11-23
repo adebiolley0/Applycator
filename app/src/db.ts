@@ -26,6 +26,7 @@ import type { ProviderId } from './ai/types';
 import { isClosed, nowIso, statusLabel, uid } from './core/domain';
 import { DEFAULT_SETTINGS } from './core/templates';
 import { changeTracking, type OutboxEntry, type SeqEntry } from './sync/tracking';
+import { t } from './i18n';
 
 /** A named part of the settings. Each part syncs on its own, so two devices can change different parts. */
 export interface SettingsRow {
@@ -194,7 +195,7 @@ export async function setStatus(app: Application, status: Status, appliedAt?: st
   if (isClosed(status) && !isClosed(app.status)) patch.stageReached = app.status;
   if (!isClosed(status)) patch.stageReached = undefined;
   await db.applications.update(app.id, patch);
-  await logEvent(app.id, 'status', `Status: ${statusLabel(app.status)} → ${statusLabel(status)}`);
+  await logEvent(app.id, 'status', t('actions.statusChanged', { from: statusLabel(app.status), to: statusLabel(status) }));
 }
 
 /** Marks every drafted item as submitted and keeps a locked copy of exactly what was sent. */
@@ -215,7 +216,7 @@ export async function submitItem(item: SubmitItem, at: string = nowIso()) {
       id: uid(),
       itemId: item.id,
       applicationId: item.applicationId,
-      name: 'Submitted',
+      name: t('actions.submittedVersion'),
       content: item.content,
       note: '',
       locked: true,

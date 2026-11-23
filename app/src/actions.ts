@@ -3,6 +3,7 @@ import type { Application, Company, Id, Requirement, SubmitItem } from './core/t
 import { nowIso, uid } from './core/domain';
 import { ATS_LABELS, detectAts, domainOf, type NormalisedPosting } from './core/ats';
 import { parsePosting } from './core/parser';
+import { formatTag, t } from './i18n';
 
 export interface NewApplicationInput {
   companyId?: Id;
@@ -34,7 +35,7 @@ export async function createApplication(input: NewApplicationInput): Promise<Id>
     const domains = [domainOf(input.website)].filter(Boolean);
     company = {
       id: uid(),
-      name: input.companyName.trim() || posting?.company || 'Unknown company',
+      name: input.companyName.trim() || posting?.company || t('actions.unknownCompany'),
       website: input.website.trim(),
       careersUrl: input.careersUrl.trim(),
       ats: ref.ats,
@@ -55,12 +56,12 @@ export async function createApplication(input: NewApplicationInput): Promise<Id>
   const app: Application = {
     id: uid(),
     companyId: company.id,
-    title: input.title.trim() || posting?.title || 'Untitled role',
+    title: input.title.trim() || posting?.title || t('actions.untitledRole'),
     jobUrl: input.jobUrl.trim(),
     location: posting?.location ?? '',
     workModel: posting?.workModel || parsed.workModel || '',
     salary: posting?.salary || parsed.salary || '',
-    source: ref.ats === 'linkedin' ? 'LinkedIn' : input.jobUrl ? 'Company careers page' : '',
+    source: ref.ats === 'linkedin' ? 'LinkedIn' : input.jobUrl ? t('actions.sourceCareersPage') : '',
     priority: 2,
     excitement: 3,
     status: 'saved',
@@ -89,8 +90,8 @@ export async function createApplication(input: NewApplicationInput): Promise<Id>
   const questions = posting?.questions.length
     ? posting.questions
     : [
-        { kind: 'cv' as const, label: 'CV', required: true },
-        { kind: 'cover_letter' as const, label: 'Cover letter', required: false },
+        { kind: 'cv' as const, label: t('domain.kindCv'), required: true },
+        { kind: 'cover_letter' as const, label: t('domain.kindCoverLetter'), required: false },
       ];
   const items: SubmitItem[] = questions.map((q, order) => ({
     id: uid(),
@@ -104,8 +105,12 @@ export async function createApplication(input: NewApplicationInput): Promise<Id>
   }));
   await db.submitItems.bulkAdd(items);
 
-  const via = posting ? ` (read from ${ATS_LABELS[posting.ats]})` : text ? ' (from pasted text)' : '';
-  await logEvent(app.id, 'created', `Application created${via}`);
+  const created = posting
+    ? t('actions.createdFromSite', { site: ATS_LABELS[posting.ats] })
+    : text
+      ? t('actions.createdFromText')
+      : t('actions.created');
+  await logEvent(app.id, 'created', created);
   return app.id;
 }
 
@@ -138,7 +143,7 @@ export async function reparseRequirements(app: Application): Promise<number> {
 export async function analyseWithAi(app: Application) {
   const { runAi } = await import('./ai/run');
   const { analysePostingTask, mergeRequirements } = await import('./ai/tasks/analysePosting');
-  if (!app.posting?.text.trim()) throw new Error('Save the job posting text first (Posting tab).');
+  if (!app.posting?.text.trim()) throw new Error(t('actions.noPostingText'));
   const company = await db.companies.get(app.companyId);
   const result = await runAi(analysePostingTask({ title: app.title, company: company?.name ?? '', text: app.posting.text }));
   const a = result.data;
@@ -158,17 +163,21 @@ export async function analyseWithAi(app: Application) {
     if (!app.salary && a.salary) patch.salary = a.salary;
     await db.applications.update(app.id, patch);
   });
-  await logEvent(app.id, 'ai', `Requirements analysed with AI (${merge.add.length} found, ${merge.kept} of yours kept)`);
+  await logEvent(app.id, 'ai', t('actions.aiAnalysed', { found: merge.add.length, kept: merge.kept }));
   return { added: merge.add.length, kept: merge.kept, costUsd: result.costUsd };
 }
 
-const costText = (costUsd?: number) => (costUsd !== undefined ? ` Cost: about $${costUsd.toFixed(4)}.` : '');
+/** " Cost: about $0.0123." (with a leading space, to add after a sentence), or nothing when the cost is unknown. */
+const costText = (costUsd?: number) =>
+  costUsd !== undefined
+    ? ` ${t('actions.aiCost', { cost: new Intl.NumberFormat(formatTag(), { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(costUsd) })}`
+    : '';
 
 /** Asks the AI for vault entries found in a document. Returns proposals to review; saves nothing. */
 export async function extractEntriesWithAi(doc: { id: Id; name: string; text: string }) {
   const { runAi } = await import('./ai/run');
   const { extractEntriesTask, toProposals } = await import('./ai/tasks/extractEntries');
-  if (!doc.text.trim()) throw new Error('This document has no readable text.');
+  if (!doc.text.trim()) throw new Error(t('actions.noReadableText'));
   const result = await runAi(extractEntriesTask({ documentName: doc.name, text: doc.text }));
   const proposals = toProposals(result.data, await db.entries.toArray(), doc.id);
   return { proposals, costText: costText(result.costUsd) };
@@ -180,8 +189,8 @@ export async function suggestEvidenceWithAi(app: Application) {
   const { matchEvidenceTask, toSuggestions, matchableRequirements, shareableEntries } = await import('./ai/tasks/matchEvidence');
   const requirements = await db.requirements.where('applicationId').equals(app.id).sortBy('order');
   const entries = await db.entries.toArray();
-  if (matchableRequirements(requirements).length === 0) throw new Error('Mark some requirements as must-have or nice-to-have first.');
-  if (shareableEntries(entries).length === 0) throw new Error('Your vault is empty. Add entries (or extract them from your CV) first.');
+  if (matchableRequirements(requirements).length === 0) throw new Error(t('actions.noMatchableRequirements'));
+  if (shareableEntries(entries).length === 0) throw new Error(t('actions.vaultEmpty'));
   const company = await db.companies.get(app.companyId);
   const input = { title: app.title, company: company?.name ?? '', requirements, entries };
   const result = await runAi(matchEvidenceTask(input));

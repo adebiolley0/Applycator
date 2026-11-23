@@ -1,5 +1,6 @@
 import type { Application, Id, Interview, Settings, Task } from './types';
-import { WAITING_STATUSES, daysBetween, isClosed } from './domain';
+import { WAITING_STATUSES, daysBetween, interviewTypeLabel, isClosed } from './domain';
+import { t } from '../i18n';
 
 export type AttentionKind = 'deadline' | 'follow_up' | 'ghost' | 'interview' | 'debrief' | 'thank_you' | 'task';
 
@@ -64,21 +65,21 @@ export function computeAttention(input: ReminderInput): AttentionItem[] {
     if (app.deadline && (app.status === 'saved' || app.status === 'preparing')) {
       const left = daysBetween(now, app.deadline);
       if (left <= DEADLINE_WINDOW) {
-        push(app.id, 'deadline', left < 0 ? 'Application deadline passed' : 'Application deadline', app.deadline, 'submit');
+        push(app.id, 'deadline', t(left < 0 ? 'reminders.deadlinePassed' : 'reminders.deadline'), app.deadline, 'submit');
       }
     }
 
     const followUp = nextFollowUp(app, settings.followUpDays);
     if (followUp && daysBetween(now, followUp) <= 0) {
       const since = daysBetween(app.lastContactAt ?? app.appliedAt!, now);
-      push(app.id, 'follow_up', `Follow up (${since} days without news)`, followUp, 'overview');
+      push(app.id, 'follow_up', t('reminders.followUp', { count: since }), followUp, 'overview');
     }
 
     if (WAITING_STATUSES.includes(app.status)) {
       const last = app.lastContactAt ?? app.appliedAt ?? app.updatedAt;
       const hasFuture = interviews.some((i) => i.applicationId === app.id && i.at && new Date(i.at) > now);
       if (!hasFuture && daysBetween(last, now) >= settings.ghostDays) {
-        push(app.id, 'ghost', `No news for ${daysBetween(last, now)} days. Mark as ghosted?`, addDays(last, settings.ghostDays), 'overview');
+        push(app.id, 'ghost', t('reminders.ghost', { count: daysBetween(last, now) }), addDays(last, settings.ghostDays), 'overview');
       }
     }
   }
@@ -87,10 +88,10 @@ export function computeAttention(input: ReminderInput): AttentionItem[] {
     if (!active.has(iv.applicationId) || !iv.at) continue;
     const when = new Date(iv.at);
     if (when > now) {
-      if (daysBetween(now, when) <= UPCOMING_WINDOW) push(iv.applicationId, 'interview', `Interview: ${iv.type}`, iv.at, 'interviews', iv.id);
+      if (daysBetween(now, when) <= UPCOMING_WINDOW) push(iv.applicationId, 'interview', t('reminders.interview', { type: interviewTypeLabel(iv.type) }), iv.at, 'interviews', iv.id);
     } else if (daysBetween(when, now) <= 14) {
-      if (!iv.debrief.trim()) push(iv.applicationId, 'debrief', `Write debrief: ${iv.type}`, iv.at, 'interviews', iv.id);
-      if (!iv.thankYouSent) push(iv.applicationId, 'thank_you', `Send thank-you: ${iv.type}`, iv.at, 'interviews', iv.id);
+      if (!iv.debrief.trim()) push(iv.applicationId, 'debrief', t('reminders.writeDebrief', { type: interviewTypeLabel(iv.type) }), iv.at, 'interviews', iv.id);
+      if (!iv.thankYouSent) push(iv.applicationId, 'thank_you', t('reminders.sendThankYou', { type: interviewTypeLabel(iv.type) }), iv.at, 'interviews', iv.id);
     }
   }
 
@@ -129,26 +130,27 @@ export function planNotifications(
   for (const app of active.values()) {
     const name = appName(app.id);
     if (app.deadline && (app.status === 'saved' || app.status === 'preparing')) {
-      add(at9(app.deadline, -3), 'Deadline in 3 days', name);
-      add(at9(app.deadline, -1), 'Deadline tomorrow', name);
+      add(at9(app.deadline, -3), t('reminders.notifyDeadlineSoon', { count: 3 }), name);
+      add(at9(app.deadline, -1), t('reminders.notifyDeadlineTomorrow'), name);
     }
     const followUp = nextFollowUp(app, settings.followUpDays);
-    if (followUp) add(at9(followUp), 'Time to follow up', name);
+    if (followUp) add(at9(followUp), t('reminders.notifyFollowUp'), name);
   }
   for (const iv of interviews) {
     if (!active.has(iv.applicationId) || !iv.at) continue;
     const name = appName(iv.applicationId);
+    const type = interviewTypeLabel(iv.type);
     const when = new Date(iv.at);
     const eve = new Date(when);
     eve.setDate(eve.getDate() - 1);
     eve.setHours(18, 0, 0, 0);
-    add(eve, `Interview tomorrow: ${iv.type}`, name);
-    add(new Date(when.getTime() - 3600_000), `Interview in 1 hour: ${iv.type}`, name);
-    add(new Date(when.getTime() + (iv.durationMin ?? 60) * 60_000 + 3600_000), 'Write your debrief and send a thank-you', name);
+    add(eve, t('reminders.notifyInterviewTomorrow', { type }), name);
+    add(new Date(when.getTime() - 3600_000), t('reminders.notifyInterviewSoon', { count: 1, type }), name);
+    add(new Date(when.getTime() + (iv.durationMin ?? 60) * 60_000 + 3600_000), t('reminders.notifyDebrief'), name);
   }
   for (const task of tasks) {
     if (task.done || !task.due || !active.has(task.applicationId)) continue;
-    add(at9(task.due), `Task due: ${task.text}`, appName(task.applicationId));
+    add(at9(task.due), t('reminders.notifyTaskDue', { task: task.text }), appName(task.applicationId));
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60);
 }

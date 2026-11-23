@@ -8,7 +8,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 export function scheduleNotificationSync() {
   if (!Capacitor.isNativePlatform()) return;
   clearTimeout(timer);
-  timer = setTimeout(() => void sync().catch((e) => console.warn('Notification sync failed', e)), 1500);
+  timer = setTimeout(() => void sync().catch((e) => console.warn('Notification sync failed', e)), 1500); // i18n-ignore: debug message
 }
 
 async function sync() {

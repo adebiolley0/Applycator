@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import type { Profile } from './types';
 import { slugify } from './domain';
-import { formatTag } from '../i18n';
+import { formatTag, t } from '../i18n';
 
 export interface LetterData {
   profile: Profile;
@@ -19,8 +19,10 @@ const paragraphs = (body: string) =>
     .map((p) => p.trim())
     .filter(Boolean);
 
-export const letterFileName = (d: LetterData, ext: string) =>
-  `${slugify(`cover-letter ${d.company} ${d.role}`).slice(0, 60) || 'cover-letter'}.${ext}`;
+export const letterFileName = (d: LetterData, ext: string) => {
+  const start = t('exporting.letterFileName');
+  return `${slugify(`${start} ${d.company} ${d.role}`).slice(0, 60) || slugify(start)}.${ext}`;
+};
 
 export function letterAsText(d: LetterData): string {
   const head = [d.profile.name, contactLine(d.profile)].filter(Boolean).join('\n');

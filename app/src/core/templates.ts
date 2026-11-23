@@ -1,89 +1,34 @@
 import type { EmailTemplate, Settings } from './types';
 import { DEFAULT_AI_SETTINGS } from '../ai/defaults';
+import { t } from '../i18n';
+import en from '../i18n/locales/en/templates';
+
+/** The ids of the starting templates, with the messages holding their name, subject and body. */
+const TEMPLATE_IDS = [
+  ['follow-up', 'followUp'], // i18n-ignore: stored template id
+  ['thank-you', 'thankYou'], // i18n-ignore: stored template id
+  ['feedback', 'feedback'],
+  ['withdraw', 'withdraw'],
+  ['accept', 'accept'],
+  ['decline', 'decline'],
+] as const;
 
 /** The starting email templates, in the language the app is shown in. */
-export const defaultTemplates = (): EmailTemplate[] => DEFAULT_TEMPLATES;
+export const defaultTemplates = (): EmailTemplate[] =>
+  TEMPLATE_IDS.map(([id, m]) => ({
+    id,
+    name: t(`templates.${m}Name`),
+    subject: t(`templates.${m}Subject`),
+    body: t(`templates.${m}Body`),
+  }));
 
-export const DEFAULT_TEMPLATES: EmailTemplate[] = [
-  {
-    id: 'follow-up',
-    name: 'Follow-up after applying',
-    subject: 'Following up on my application: {{role}}',
-    body: `Hi {{contact_first_name}},
-
-I applied for the {{role}} position at {{company}} on {{applied_date}} and wanted to check in on the status of my application. I'm still very interested in the role and would be glad to share anything else that would help.
-
-Thank you for your time.
-
-Best regards,
-{{my_name}}`,
-  },
-  {
-    id: 'thank-you',
-    name: 'Thank-you after an interview',
-    subject: 'Thank you: {{role}} interview',
-    body: `Hi {{contact_first_name}},
-
-Thank you for taking the time to speak with me about the {{role}} position at {{company}}. I enjoyed our conversation and came away even more interested in the role.
-
-Please let me know if I can provide anything else.
-
-Best regards,
-{{my_name}}`,
-  },
-  {
-    id: 'feedback',
-    name: 'Ask for feedback',
-    subject: 'Feedback on my application: {{role}}',
-    body: `Hi {{contact_first_name}},
-
-Thank you for letting me know about your decision on the {{role}} position. If you have a few minutes, I would really appreciate any feedback on my application or interviews; it would help me improve.
-
-I'd be glad to stay in touch about future roles at {{company}}.
-
-Best regards,
-{{my_name}}`,
-  },
-  {
-    id: 'withdraw',
-    name: 'Withdraw my application',
-    subject: 'Withdrawing my application: {{role}}',
-    body: `Hi {{contact_first_name}},
-
-Thank you for considering me for the {{role}} position at {{company}}. I have accepted another offer and would like to withdraw my application.
-
-I appreciate the time you and the team spent with me, and I wish you all the best in filling the role.
-
-Best regards,
-{{my_name}}`,
-  },
-  {
-    id: 'accept',
-    name: 'Accept an offer',
-    subject: 'Offer acceptance: {{role}}',
-    body: `Hi {{contact_first_name}},
-
-Thank you for the offer for the {{role}} position at {{company}}. I'm delighted to accept, and I look forward to joining the team.
-
-Please let me know the next steps.
-
-Best regards,
-{{my_name}}`,
-  },
-  {
-    id: 'decline',
-    name: 'Decline an offer',
-    subject: 'Offer for {{role}}',
-    body: `Hi {{contact_first_name}},
-
-Thank you very much for the offer for the {{role}} position at {{company}}. After careful thought, I have decided to decline.
-
-I enjoyed meeting the team and hope our paths cross again.
-
-Best regards,
-{{my_name}}`,
-  },
-];
+/** The starting email templates in English. Prefer defaultTemplates(), which follows the app's language. */
+export const DEFAULT_TEMPLATES: EmailTemplate[] = TEMPLATE_IDS.map(([id, m]) => ({
+  id,
+  name: en[`${m}Name`],
+  subject: en[`${m}Subject`],
+  body: en[`${m}Body`],
+}));
 
 export const DEFAULT_SETTINGS: Settings = {
   profile: { name: '', email: '', phone: '', address: '', links: '' },
