@@ -1,4 +1,33 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/settings.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  onlyOnDevice: 'Solo su questo dispositivo',
+  guestCardBody: 'Crea un account per avere una copia al sicuro e usare Applycator sul telefono e sul computer. Quello che hai qui viene con te.',
+  searchEverything: 'Cerca ovunque',
+  aboutYou: 'Su di te',
+  aboutYouHint: 'Usati nelle email e in cima alle lettere esportate.',
+  fullName: 'Nome e cognome',
+  email: 'Email',
+  phone: 'Telefono',
+  address: 'Città / indirizzo',
+  links: 'Link (LinkedIn, GitHub, sito web)',
+  reminders: 'Promemoria',
+  followUpDays: 'Sollecita dopo (giorni dalla candidatura, separati da virgole)',
+  enterDays: 'Inserisci almeno un numero di giorni',
+  ghostDays: 'Suggerisci «Nessuna risposta» dopo (giorni senza notizie)',
+  emailTemplates: 'Modelli di email',
+  placeholders: 'Segnaposto: {list}',
+  subject: 'Oggetto',
+  message: 'Messaggio',
+  resetTitle: 'Ripristinare i modelli di email?',
+  resetMessage: 'Tutti e sei i modelli tornano al testo originale.',
+  reset: 'Ripristina',
+  resetTemplates: 'Ripristina modelli',
+  thisDevice: 'Questo dispositivo',
+  guestDeviceHint: 'I tuoi dati sono salvati solo qui. Non esiste una copia: cancellando i dati dell’app o disinstallandola si perde tutto.',
+  eraseTitle: 'Eliminare tutto su questo dispositivo?',
+  eraseMessage: 'La tua cassaforte, le candidature e le bozze verranno cancellate. Non si può annullare.',
+  eraseConfirm: 'Elimina tutto',
+  deleteAllData: 'Elimina tutti i dati',
+} satisfies Translation<typeof en>;

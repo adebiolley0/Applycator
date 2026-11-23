@@ -1,4 +1,33 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/settings.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  onlyOnDevice: 'Solo en este dispositivo',
+  guestCardBody: 'Crea una cuenta para tener una copia segura y usar Applycator en el móvil y en el ordenador. Lo que tienes aquí se viene contigo.',
+  searchEverything: 'Buscar en todo',
+  aboutYou: 'Sobre ti',
+  aboutYouHint: 'Se usa en los correos y en la cabecera de las cartas exportadas.',
+  fullName: 'Nombre completo',
+  email: 'Correo',
+  phone: 'Teléfono',
+  address: 'Ciudad / dirección',
+  links: 'Enlaces (LinkedIn, GitHub, web)',
+  reminders: 'Recordatorios',
+  followUpDays: 'Hacer seguimiento tras (días desde que te postulaste, separados por comas)',
+  enterDays: 'Introduce al menos un número de días',
+  ghostDays: 'Sugerir «Sin respuesta» tras (días sin noticias)',
+  emailTemplates: 'Plantillas de correo',
+  placeholders: 'Marcadores: {list}',
+  subject: 'Asunto',
+  message: 'Mensaje',
+  resetTitle: '¿Restablecer las plantillas de correo?',
+  resetMessage: 'Las seis plantillas vuelven a su texto original.',
+  reset: 'Restablecer',
+  resetTemplates: 'Restablecer plantillas',
+  thisDevice: 'Este dispositivo',
+  guestDeviceHint: 'Tus datos solo están guardados aquí. No hay ninguna copia: si borras los datos de la aplicación o la desinstalas, se elimina todo.',
+  eraseTitle: '¿Eliminar todo lo que hay en este dispositivo?',
+  eraseMessage: 'Se borrarán tu bóveda, tus candidaturas y tus borradores. No se puede deshacer.',
+  eraseConfirm: 'Eliminar todo',
+  deleteAllData: 'Eliminar todos los datos',
+} satisfies Translation<typeof en>;

@@ -82,7 +82,8 @@ export function checkTranslation(en: Catalog, other: Catalog, locale: Locale, ex
       // Glossary.
       if (locale !== 'en') {
         const skip = exceptions.glossary?.[key] ?? [];
-        const english = sourceForms.join(' \n ');
+        // Placeholders are names, not words: {email} is not the word "email".
+        const english = sourceForms.join(' \n ').replace(/\{\w+\}/g, ' ');
         const translated = lower(targetForms.join(' \n '));
         for (const term of strictTerms) {
           if (skip.includes(term.id) || !term.en.test(english)) continue;

@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { AuthResponse } from '../../../shared/protocol';
 import { api, platform, serverUrl } from './api';
 import { authContext } from './session';
+import { t, type MessageKey } from '../i18n';
 
 /**
  * "Continue with Google". The browser (the same tab on the web, the system browser on a phone)
@@ -24,18 +25,17 @@ export type GoogleOutcome =
   | { status: 'linked' }
   | { status: 'error'; reason: string };
 
-const REASONS: Record<string, string> = {
-  access_denied: 'Google sign-in was cancelled.',
-  state_mismatch: 'That sign-in attempt expired. Please try again.',
-  google_failed: 'Google sign-in did not work. Please try again in a moment.',
-  email_unverified: 'Google has not confirmed the email address of that account, so it cannot be used to sign in.',
-  email_not_vouched:
-    'That Google account uses an address that is not a Gmail or Google Workspace address, so Google cannot vouch for who owns it. Create your account with email and password instead; you can then connect Google under Settings → Account.',
-  registration_closed: 'New accounts cannot be created on this server right now.',
-  account_disabled: 'This account is disabled.',
-  google_in_use: 'That Google account already signs in to a different Applycator account.',
-  already_linked: 'Another Google account is already connected. Remove it first.',
-  google_not_configured: 'Google sign-in is not set up on this server.',
+const REASONS: Record<string, MessageKey> = {
+  access_denied: 'sync.googleCancelled',
+  state_mismatch: 'sync.googleExpired',
+  google_failed: 'sync.googleFailed',
+  email_unverified: 'sync.googleEmailUnverified',
+  email_not_vouched: 'sync.googleEmailNotVouched',
+  registration_closed: 'auth.signUpClosed',
+  account_disabled: 'sync.accountDisabled',
+  google_in_use: 'sync.googleInUse',
+  already_linked: 'sync.googleAlreadyLinked',
+  google_not_configured: 'sync.googleNotConfigured',
 };
 
 const base64url = (bytes: Uint8Array) =>
@@ -132,15 +132,15 @@ export async function startGoogle(mode: 'signin' | 'link'): Promise<void> {
 export async function finishGoogle(params: URLSearchParams): Promise<GoogleOutcome> {
   const pending = recall();
   const error = params.get('error');
-  if (error) return { status: 'error', reason: REASONS[error] ?? REASONS.google_failed };
+  if (error) return { status: 'error', reason: t(REASONS[error] ?? REASONS.google_failed) };
   if (params.get('linked')) return { status: 'linked' };
   const ticket = params.get('ticket');
-  if (!ticket || !pending) return { status: 'error', reason: REASONS.state_mismatch };
+  if (!ticket || !pending) return { status: 'error', reason: t(REASONS.state_mismatch) };
   try {
     const auth = await api<AuthResponse>('POST', '/v1/auth/exchange', { auth: false, body: { ticket, verifier: pending.verifier, ...(await authContext()) } });
     return { status: 'signedIn', auth };
   } catch (e) {
-    return { status: 'error', reason: e instanceof Error ? e.message : REASONS.google_failed };
+    return { status: 'error', reason: e instanceof Error ? e.message : t(REASONS.google_failed) };
   }
 }
 

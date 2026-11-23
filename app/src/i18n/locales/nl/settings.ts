@@ -1,4 +1,33 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/settings.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  onlyOnDevice: 'Alleen op dit apparaat',
+  guestCardBody: 'Maak een account aan om een veilige kopie te bewaren en Applycator op je telefoon en je computer te gebruiken. Wat je hier hebt, gaat mee.',
+  searchEverything: 'Alles doorzoeken',
+  aboutYou: 'Over jou',
+  aboutYouHint: 'Gebruikt in e-mails en bovenaan geëxporteerde brieven.',
+  fullName: 'Volledige naam',
+  email: 'E-mail',
+  phone: 'Telefoon',
+  address: 'Woonplaats / adres',
+  links: 'Links (LinkedIn, GitHub, website)',
+  reminders: 'Herinneringen',
+  followUpDays: 'Opvolgen na (dagen sinds het solliciteren, gescheiden door komma’s)',
+  enterDays: 'Vul minstens één aantal dagen in',
+  ghostDays: '‘Geen reactie’ voorstellen na (dagen zonder nieuws)',
+  emailTemplates: 'E-mailsjablonen',
+  placeholders: 'Variabelen: {list}',
+  subject: 'Onderwerp',
+  message: 'Bericht',
+  resetTitle: 'E-mailsjablonen herstellen?',
+  resetMessage: 'Alle zes sjablonen krijgen weer hun oorspronkelijke tekst.',
+  reset: 'Herstellen',
+  resetTemplates: 'Sjablonen herstellen',
+  thisDevice: 'Dit apparaat',
+  guestDeviceHint: 'Je gegevens staan alleen hier. Er is geen kopie: als je de gegevens van de app wist of de app verwijdert, ben je alles kwijt.',
+  eraseTitle: 'Alles op dit apparaat verwijderen?',
+  eraseMessage: 'Je kluis, sollicitaties en concepten worden gewist. Dit kan niet ongedaan worden gemaakt.',
+  eraseConfirm: 'Alles verwijderen',
+  deleteAllData: 'Alle gegevens verwijderen',
+} satisfies Translation<typeof en>;

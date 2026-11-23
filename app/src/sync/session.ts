@@ -5,7 +5,7 @@ import { uid } from '../core/domain';
 import { ApiError, adoptTokens, api, configureApi, currentRefreshToken, forgetTokens, platform, tokenTransport } from './api';
 import { SYNC_STATUS_KEY, flushNow, queueEverything, resetSyncState, startSync, stopSync, type SyncStatus } from './engine';
 import { markAsRemote } from './tracking';
-import { getLocale, onLocaleChange } from '../i18n';
+import { getLocale, onLocaleChange, t } from '../i18n';
 import { SYNC_COLLECTIONS } from '../../../shared/protocol';
 
 /** The account this device is connected to. Kept in the device-only part of the database. */
@@ -82,10 +82,10 @@ function deviceName(): string {
   const ua = globalThis.navigator?.userAgent ?? '';
   const p = platform();
   if (p === 'ios') return /iPad/.test(ua) ? 'iPad' : 'iPhone';
-  if (p === 'android') return /Android [\d.]+; ([^;)]+)/.exec(ua)?.[1]?.replace(/ Build.*/, '').trim() || 'Android phone';
+  if (p === 'android') return /Android [\d.]+; ([^;)]+)/.exec(ua)?.[1]?.replace(/ Build.*/, '').trim() || t('sync.androidPhone');
   const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
-  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-  return os ? `${browser} on ${os}` : browser;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : t('sync.browser');
+  return os ? t('sync.deviceName', { browser, os }) : browser;
 }
 
 export const authContext = async () => ({ device: await deviceInfo(), transport: tokenTransport() });

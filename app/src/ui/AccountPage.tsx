@@ -25,12 +25,16 @@ import { explain } from './AuthPages';
 import { GoogleG } from './Brand';
 import { ICON, ICON_SMALL, Notice, SavedInput, Sheet, TextInput, TopBar, confirmDialog, toast } from './common';
 import { SyncChip } from './SyncChip';
+import { t } from '../i18n';
+import { T } from '../i18n/T';
+
+const GOOGLE = 'Google'; // i18n-ignore: brand name
 
 const ago = (iso: string) => {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 2) return 'just now';
-  if (minutes < 60) return `${minutes} minutes ago`;
-  if (minutes < 60 * 24) return `${Math.round(minutes / 60)} hours ago`;
+  if (minutes < 2) return t('account.justNow');
+  if (minutes < 60) return t('account.minutesAgo', { count: minutes });
+  if (minutes < 60 * 24) return t('account.hoursAgo', { count: Math.round(minutes / 60) });
   return fmtDate(iso);
 };
 
@@ -65,16 +69,16 @@ export function AccountPage() {
   };
   useEffect(reload, [signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (session.status === 'loading' || session.status === 'guest') return <TopBar title="Account" back="/settings" width="narrow" />;
+  if (session.status === 'loading' || session.status === 'guest') return <TopBar title={t('account.title')} back="/settings" width="narrow" />;
   const user = session.user;
 
   async function leave() {
     const first = await signOut();
     if (first.done) return;
     const ok = await confirmDialog({
-      title: 'Sign out anyway?',
-      message: `${first.pending} change${first.pending === 1 ? '' : 's'} on this device could not be uploaded and will be lost.`,
-      confirmLabel: 'Sign out and discard',
+      title: t('account.signOutAnywayTitle'),
+      message: t('account.signOutAnywayMessage', { count: first.pending }),
+      confirmLabel: t('account.signOutAndDiscard'),
       danger: true,
     });
     if (ok) await signOut({ force: true });
@@ -93,89 +97,97 @@ export function AccountPage() {
 
   return (
     <>
-      <TopBar title="Account" sub={user.email} back="/settings" width="narrow" />
+      <TopBar title={t('account.title')} sub={user.email} back="/settings" width="narrow" />
       <main className="page narrow">
         {error && <Notice tone="bad">{error}</Notice>}
-        {session.status === 'expired' && <Notice>You are signed out on this device. Sign in again to manage your account and continue syncing.</Notice>}
+        {session.status === 'expired' && <Notice>{t('account.expiredNotice')}</Notice>}
 
-        <h2 className="section-label">You</h2>
-        <SavedInput label="Name" value={user.name} onSave={(name) => void act(() => updateName(name))} autoComplete="name" />
+        <h2 className="section-label">{t('account.you')}</h2>
+        <SavedInput label={t('account.name')} value={user.name} onSave={(name) => void act(() => updateName(name))} autoComplete="name" />
         <div className="group">
           <Row
             title={user.email}
-            detail={user.emailVerified ? 'Your sign-in address, confirmed' : 'Not confirmed yet'}
+            detail={user.emailVerified ? t('account.emailConfirmed') : t('account.emailNotConfirmed')}
             action={
               <button className="btn btn-small" disabled={!signedIn} onClick={() => setSheet('email')}>
-                Change
+                {t('account.change')}
               </button>
             }
           />
         </div>
 
-        <h2 className="section-label">Signing in</h2>
+        <h2 className="section-label">{t('account.signingIn')}</h2>
         <div className="group">
           <Row
-            title="Password"
-            detail={user.hasPassword ? 'Set' : 'None yet. Add one to sign in without Google.'}
+            title={t('account.password')}
+            detail={user.hasPassword ? t('account.passwordSet') : t('account.passwordNone')}
             action={
               <button className="btn btn-small" disabled={!signedIn} onClick={() => setSheet('password')}>
-                {user.hasPassword ? 'Change' : 'Add'}
+                {user.hasPassword ? t('account.change') : t('account.add')}
               </button>
             }
           />
           <Row
             icon={<GoogleG size={20} />}
-            title="Google"
-            detail={user.google.linked ? `Connected as ${user.google.email ?? 'your Google account'}` : server && !server.google.enabled ? 'Not available on this server' : 'Not connected'}
+            title={GOOGLE}
+            detail={
+              user.google.linked
+                ? user.google.email
+                  ? t('account.googleConnectedAs', { address: user.google.email })
+                  : t('account.googleConnectedAsAccount')
+                : server && !server.google.enabled
+                  ? t('account.googleUnavailable')
+                  : t('account.notConnected')
+            }
             action={
               user.google.linked ? (
                 <button
                   className="btn btn-small"
                   disabled={!signedIn || !user.hasPassword}
-                  title={user.hasPassword ? undefined : 'Add a password first, otherwise you could not sign in any more'}
+                  title={user.hasPassword ? undefined : t('account.addPasswordFirst')}
                   onClick={async () => {
-                    if (await confirmDialog({ title: 'Remove Google sign-in?', message: 'You will sign in with your email address and password only.', confirmLabel: 'Remove' })) {
-                      await act(unlinkGoogle, 'Google sign-in removed');
+                    if (await confirmDialog({ title: t('account.removeGoogleTitle'), message: t('account.removeGoogleMessage'), confirmLabel: t('account.remove') })) {
+                      await act(unlinkGoogle, t('account.googleRemoved'));
                     }
                   }}
                 >
-                  Remove
+                  {t('account.remove')}
                 </button>
               ) : (
                 <button className="btn btn-small" disabled={!signedIn || !server?.google.enabled} onClick={() => void act(() => startGoogle('link'))}>
-                  Connect
+                  {t('account.connect')}
                 </button>
               )
             }
           />
         </div>
-        {user.google.linked && !user.hasPassword && <p className="small muted" style={{ marginTop: 8 }}>Add a password before removing Google, so you can still sign in.</p>}
+        {user.google.linked && !user.hasPassword && <p className="small muted" style={{ marginTop: 8 }}>{t('account.addPasswordBeforeRemoving')}</p>}
 
-        <h2 className="section-label">Sync</h2>
+        <h2 className="section-label">{t('account.sync')}</h2>
         <div className="group">
           <Row
             title={<SyncChip />}
             detail={
               sync.error ??
               (sync.pending > 0
-                ? `${sync.pending} change${sync.pending === 1 ? '' : 's'} waiting to be uploaded`
+                ? t('account.changesWaiting', { count: sync.pending })
                 : sync.lastSyncedAt
-                  ? `Everything is saved to your account. Last checked ${ago(new Date(sync.lastSyncedAt).toISOString())}.`
-                  : 'Your data is kept in step between your devices.')
+                  ? t('account.allSaved', { when: ago(new Date(sync.lastSyncedAt).toISOString()) })
+                  : t('account.syncIntro'))
             }
             action={
-              <button className="btn btn-small" disabled={!signedIn} onClick={() => (syncNow(), toast('Syncing…'))}>
+              <button className="btn btn-small" disabled={!signedIn} onClick={() => (syncNow(), toast(t('common.syncing')))}>
                 <RefreshCw {...ICON_SMALL} aria-hidden />
-                Sync now
+                {t('account.syncNow')}
               </button>
             }
           />
         </div>
         <p className="small muted" style={{ marginTop: 8 }}>
-          AI provider keys are not synced. They stay on the device where you typed them.
+          {t('account.keysNotSynced')}
         </p>
 
-        <h2 className="section-label">Devices</h2>
+        <h2 className="section-label">{t('account.devices')}</h2>
         <div className="group">
           {(devices ?? []).map((d) => (
             <Row
@@ -183,25 +195,25 @@ export function AccountPage() {
               icon={d.platform !== 'web' || /iOS|iPhone|iPad|Android/.test(d.deviceName) ? <Smartphone {...ICON} aria-hidden /> : <Laptop {...ICON} aria-hidden />}
               title={
                 <>
-                  {d.deviceName} {d.current && <span className="badge badge-good">This device</span>}
+                  {d.deviceName} {d.current && <span className="badge badge-good">{t('account.thisDevice')}</span>}
                 </>
               }
-              detail={`${d.authMethod === 'google' ? 'Signed in with Google' : 'Signed in'} ${fmtDate(d.createdAt)} · active ${ago(d.lastUsedAt)}`}
+              detail={t(d.authMethod === 'google' ? 'account.deviceSignedInGoogle' : 'account.deviceSignedIn', { date: fmtDate(d.createdAt), when: ago(d.lastUsedAt) })}
               action={
                 !d.current && (
-                  <button className="btn btn-small" onClick={() => void act(() => signOutDevice(d.id), `${d.deviceName} was signed out`)}>
-                    Sign out
+                  <button className="btn btn-small" onClick={() => void act(() => signOutDevice(d.id), t('account.deviceSignedOut', { name: d.deviceName }))}>
+                    {t('account.signOut')}
                   </button>
                 )
               }
             />
           ))}
-          {!devices && <Row title={signedIn ? 'Loading…' : 'Sign in to see your devices'} />}
+          {!devices && <Row title={signedIn ? t('account.loading') : t('account.signInToSeeDevices')} />}
         </div>
         <div className="row-wrap" style={{ marginTop: 10 }}>
           {(devices?.length ?? 0) > 1 && (
-            <button className="btn btn-small" onClick={() => void act(signOutOtherDevices, 'All other devices were signed out')}>
-              Sign out all other devices
+            <button className="btn btn-small" onClick={() => void act(signOutOtherDevices, t('account.othersSignedOut'))}>
+              {t('account.signOutOthers')}
             </button>
           )}
           <button
@@ -212,49 +224,49 @@ export function AccountPage() {
               listActivity().then(setActivity, (e) => setError(explain(e)));
             }}
           >
-            Recent activity
+            {t('account.recentActivity')}
           </button>
         </div>
 
-        <h2 className="section-label">Your data</h2>
+        <h2 className="section-label">{t('account.yourData')}</h2>
         <div className="group">
           <Row
             icon={<Download {...ICON} aria-hidden />}
-            title="Download my data"
-            detail="Everything stored in your account, as a ZIP archive"
+            title={t('account.downloadData')}
+            detail={t('account.downloadDataDetail')}
             action={
               <button className="btn btn-small" disabled={!signedIn} onClick={() => void act(exportAccount)}>
-                Download
+                {t('account.download')}
               </button>
             }
           />
           <Row
             icon={<LogOut {...ICON} aria-hidden />}
-            title="Sign out"
-            detail="Removes your data from this device. It stays in your account."
+            title={t('account.signOut')}
+            detail={t('account.signOutDetail')}
             action={
               <button className="btn btn-small" onClick={() => void leave()}>
-                Sign out
+                {t('account.signOut')}
               </button>
             }
           />
           <Row
             icon={<Trash2 {...ICON} aria-hidden />}
-            title="Delete account"
-            detail="Erases your account and everything in it, for good"
+            title={t('account.deleteAccount')}
+            detail={t('account.deleteAccountDetail')}
             action={
               <button className="btn btn-small btn-danger" disabled={!signedIn} onClick={() => setSheet('delete')}>
-                Delete
+                {t('account.delete')}
               </button>
             }
           />
         </div>
         <p className="small muted" style={{ marginTop: 14 }}>
-          Member since {fmtDate(user.createdAt)}
+          {t('account.memberSince', { date: fmtDate(user.createdAt) })}
           {Capacitor.isNativePlatform() ? '' : ' · '}
           {!Capacitor.isNativePlatform() && (
             <button className="link-btn" onClick={() => navigate('/privacy')}>
-              What is stored, and where
+              {t('account.whatIsStored')}
             </button>
           )}
         </p>
@@ -264,9 +276,9 @@ export function AccountPage() {
       {sheet === 'email' && <EmailSheet hasPassword={user.hasPassword} devMailbox={Boolean(server?.devMailbox)} onClose={() => setSheet(undefined)} onDone={reload} />}
       {sheet === 'delete' && <DeleteSheet hasPassword={user.hasPassword} email={user.email} onClose={() => setSheet(undefined)} />}
       {sheet === 'activity' && (
-        <Sheet title="Recent activity" onClose={() => setSheet(undefined)}>
-          <p className="small muted">Sign-ins and changes to your account. If something here was not you, change your password and sign out your other devices.</p>
-          {!activity && <p className="muted">Loading…</p>}
+        <Sheet title={t('account.recentActivity')} onClose={() => setSheet(undefined)}>
+          <p className="small muted">{t('account.activityIntro')}</p>
+          {!activity && <p className="muted">{t('account.loading')}</p>}
           <div className="timeline" style={{ marginTop: 14 }}>
             {(activity ?? []).map((e, i) => (
               <div key={i} className="timeline-item">
@@ -295,7 +307,7 @@ function PasswordSheet(props: { hasPassword: boolean; onClose: () => void; onDon
     setError('');
     try {
       await changePassword(current, next);
-      toast(props.hasPassword ? 'Password changed. Your other devices were signed out.' : 'Password added');
+      toast(props.hasPassword ? t('account.passwordChangedOthersOut') : t('account.passwordAdded'));
       props.onDone();
       props.onClose();
     } catch (err) {
@@ -305,13 +317,13 @@ function PasswordSheet(props: { hasPassword: boolean; onClose: () => void; onDon
     }
   }
   return (
-    <Sheet title={props.hasPassword ? 'Change password' : 'Add a password'} onClose={props.onClose}>
+    <Sheet title={props.hasPassword ? t('account.changePassword') : t('account.addAPassword')} onClose={props.onClose}>
       <form onSubmit={submit}>
         {error && <Notice tone="bad">{error}</Notice>}
-        {props.hasPassword && <TextInput label="Current password" type="password" value={current} onChange={setCurrent} autoComplete="current-password" autoFocus />}
-        <TextInput label="New password" type="password" value={next} onChange={setNext} autoComplete="new-password" hint="At least 10 characters. A few unrelated words work well." />
+        {props.hasPassword && <TextInput label={t('account.currentPassword')} type="password" value={current} onChange={setCurrent} autoComplete="current-password" autoFocus />}
+        <TextInput label={t('account.newPassword')} type="password" value={next} onChange={setNext} autoComplete="new-password" hint={t('auth.passwordHint', { count: 10 })} />
         <button className="btn btn-primary btn-block" disabled={busy || !next || (props.hasPassword && !current)}>
-          {props.hasPassword ? 'Change password' : 'Add password'}
+          {props.hasPassword ? t('account.changePassword') : t('account.addPassword')}
         </button>
       </form>
     </Sheet>
@@ -337,7 +349,7 @@ function EmailSheet(props: { hasPassword: boolean; devMailbox: boolean; onClose:
     }
   }
   return (
-    <Sheet title="Change email address" onClose={props.onClose}>
+    <Sheet title={t('account.changeEmailTitle')} onClose={props.onClose}>
       {error && <Notice tone="bad">{error}</Notice>}
       {step === 'ask' ? (
         <form
@@ -349,10 +361,10 @@ function EmailSheet(props: { hasPassword: boolean; devMailbox: boolean; onClose:
             });
           }}
         >
-          <TextInput label="New email address" type="email" value={email} onChange={setEmail} autoComplete="email" inputMode="email" autoFocus />
-          {props.hasPassword && <TextInput label="Your password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />}
+          <TextInput label={t('account.newEmail')} type="email" value={email} onChange={setEmail} autoComplete="email" inputMode="email" autoFocus />
+          {props.hasPassword && <TextInput label={t('account.yourPassword')} type="password" value={password} onChange={setPassword} autoComplete="current-password" />}
           <button className="btn btn-primary btn-block" disabled={busy || !email.trim() || (props.hasPassword && !password)}>
-            Send confirmation code
+            {t('account.sendConfirmationCode')}
           </button>
         </form>
       ) : (
@@ -361,22 +373,22 @@ function EmailSheet(props: { hasPassword: boolean; devMailbox: boolean; onClose:
             e.preventDefault();
             void run(async () => {
               await confirmEmailChange(code);
-              toast('Email address changed');
+              toast(t('account.emailChanged'));
               props.onDone();
               props.onClose();
             });
           }}
         >
           <p>
-            If <strong>{email}</strong> can be used, a 6-digit code is on its way to it. Your address changes once you enter the code.
+            <T k="account.emailCodeSent" params={{ address: email }} tags={{ b: (s) => <strong>{s}</strong> }} />
           </p>
-          {props.devMailbox && <Notice tone="info">Test server: read the code in the development mailbox (/dev/outbox).</Notice>}
+          {props.devMailbox && <Notice tone="info">{t('account.devMailbox', { path: '/dev/outbox' })}</Notice>}
           <label className="field">
-            <span className="field-label">Code</span>
-            <input className="code-input" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" aria-label="Code" autoFocus />
+            <span className="field-label">{t('auth.code')}</span>
+            <input className="code-input" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" aria-label={t('auth.code')} autoFocus />
           </label>
           <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>
-            Confirm new address
+            {t('account.confirmNewAddress')}
           </button>
         </form>
       )}
@@ -389,8 +401,10 @@ function DeleteSheet(props: { hasPassword: boolean; email: string; onClose: () =
   const [word, setWord] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // The word in the current language; the English one is always accepted too.
+  const confirmed = word === t('account.deleteWord') || word === 'DELETE';
   return (
-    <Sheet title="Delete your account" onClose={props.onClose}>
+    <Sheet title={t('account.deleteTitle')} onClose={props.onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -405,14 +419,14 @@ function DeleteSheet(props: { hasPassword: boolean; email: string; onClose: () =
         }}
       >
         <Notice tone="bad" role="status">
-          This erases the account {props.email} and everything in it: applications, vault, documents and drafts, on the server and on this device. It cannot be undone.
+          {t('account.deleteWarning', { address: props.email })}
         </Notice>
-        <p className="small">Want a copy first? Close this and choose “Download my data”.</p>
+        <p className="small">{t('account.copyFirst', { action: t('account.downloadData') })}</p>
         {error && <Notice tone="bad">{error}</Notice>}
-        {props.hasPassword && <TextInput label="Your password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />}
-        <TextInput label="Type DELETE to confirm" value={word} onChange={setWord} autoComplete="off" />
-        <button className="btn btn-danger btn-block" disabled={busy || word !== 'DELETE' || (props.hasPassword && !password)}>
-          Delete my account for good
+        {props.hasPassword && <TextInput label={t('account.yourPassword')} type="password" value={password} onChange={setPassword} autoComplete="current-password" />}
+        <TextInput label={t('account.typeToConfirm', { word: t('account.deleteWord') })} value={word} onChange={setWord} autoComplete="off" />
+        <button className="btn btn-danger btn-block" disabled={busy || !confirmed || (props.hasPassword && !password)}>
+          {t('account.deleteForGood')}
         </button>
       </form>
     </Sheet>

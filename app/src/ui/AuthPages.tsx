@@ -9,19 +9,21 @@ import { finishGoogle, startGoogle, type GoogleOutcome } from '../sync/google';
 import { abandon, attach, canConfirm, forgotPassword, resendVerification, resetPassword, serverInfo, signIn, signUp, useSession, verifyEmail } from '../sync/session';
 import { BrandMark, GoogleG, Wordmark } from './Brand';
 import { ICON_SMALL, Notice, Sheet, TextInput, toast } from './common';
+import { t } from '../i18n';
+import { T } from '../i18n/T';
+import { LanguagePicker } from './LanguagePicker';
 
 /** Turns any failure into a sentence for the person. */
 export function explain(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.code === 'account_locked' && e.retryAfter) {
-      const minutes = Math.ceil(e.retryAfter / 60);
-      return `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}, or reset your password.`;
+      return t('errors.locked', { count: Math.ceil(e.retryAfter / 60) });
     }
-    if (e.code === 'rate_limited') return 'Too many attempts. Wait a moment and try again.';
+    if (e.code === 'rate_limited') return t('errors.rateLimited');
     return e.message;
   }
-  if (e instanceof OfflineError) return 'Could not reach the server. Check your connection and try again.';
-  if (e instanceof NoServerError) return 'Enter the address of your Applycator server first.';
+  if (e instanceof OfflineError) return t('errors.offline');
+  if (e instanceof NoServerError) return t('errors.noServer');
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -31,24 +33,24 @@ function AuthLayout({ children }: { children: ReactNode }) {
       <aside className="auth-aside">
         <div className="row" style={{ gap: 10 }}>
           <span className="wordmark" style={{ fontSize: '1.9rem' }}>
-            Applycator
+            {'Applycator' /* i18n-ignore: brand name */}
           </span>
         </div>
         <blockquote>
-          Every application, <em>in good order.</em>
+          <T k="auth.tagline" tags={{ em: (s) => <em>{s}</em> }} />
         </blockquote>
         <ul>
           <li>
             <Check {...ICON_SMALL} aria-hidden />
-            Paste a job link. Applycator reads the posting and lists what they ask for.
+            {t('auth.featurePaste')}
           </li>
           <li>
             <Check {...ICON_SMALL} aria-hidden />
-            Keep your experience in one vault and reuse it in every application.
+            {t('auth.featureVault')}
           </li>
           <li>
             <Check {...ICON_SMALL} aria-hidden />
-            Write on your computer, check on your phone. Everything stays in step.
+            {t('auth.featureDevices')}
           </li>
         </ul>
       </aside>
@@ -58,8 +60,9 @@ function AuthLayout({ children }: { children: ReactNode }) {
           <Wordmark />
         </div>
         <div className="auth-body">{children}</div>
-        <footer className="auth-foot">
-          <Link to="/privacy">What Applycator stores, and where</Link>
+        <footer className="auth-foot row-wrap" style={{ justifyContent: 'space-between', gap: 12 }}>
+          <Link to="/privacy">{t('auth.privacyTitle')}</Link>
+          <LanguagePicker compact />
         </footer>
       </main>
     </div>
@@ -91,16 +94,16 @@ function ServerAddress({ info, onSaved }: { info: ServerInfo | null | undefined;
       <>
         {info === null && (
           <Notice tone="bad">
-            Could not reach the server{serverUrl() ? ` at ${serverUrl()}` : ''}. Is it running?{' '}
+            {serverUrl() ? t('auth.serverUnreachableAt', { url: serverUrl() ?? '' }) : t('auth.serverUnreachable')}{' '}
             <button className="link-btn" onClick={onSaved}>
-              Try again
+              {t('auth.tryAgain')}
             </button>
           </Notice>
         )}
         <p className="small muted">
-          Server: {serverUrl() || 'this site'}{' '}
+          {serverUrl() ? t('auth.serverIs', { url: serverUrl() ?? '' }) : t('auth.serverIsThisSite')}{' '}
           <button className="link-btn" onClick={() => setEditing(true)}>
-            Change
+            {t('auth.change')}
           </button>
         </p>
       </>
@@ -116,15 +119,15 @@ function ServerAddress({ info, onSaved }: { info: ServerInfo | null | undefined;
       }}
     >
       <TextInput
-        label="Server address"
+        label={t('auth.serverAddress')}
         type="url"
         value={url}
         onChange={setUrl}
-        placeholder="https://applycator.example.com"
-        hint="Where your Applycator server runs. For a server on your own computer, use its address on your network, for example http://192.168.1.20:8787."
+        placeholder="https://applycator.example.com" // i18n-ignore: sample address
+        hint={t('auth.serverAddressHint', { example: 'http://192.168.1.20:8787' })}
       />
       <button className="btn btn-block" style={{ marginBottom: 18 }}>
-        Use this server
+        {t('auth.useThisServer')}
       </button>
     </form>
   );
@@ -148,9 +151,9 @@ function GoogleButton({ info, onError }: { info: ServerInfo | null | undefined; 
         }}
       >
         <GoogleG />
-        Continue with Google
+        {t('auth.continueWithGoogle')}
       </button>
-      <div className="divider">or</div>
+      <div className="divider">{t('auth.or')}</div>
     </>
   );
 }
@@ -166,7 +169,7 @@ function useFinishSignIn() {
   // Leave the sign-in screen once the rest of the app has seen the new session.
   useEffect(() => {
     if (!finished || session.status !== 'signedIn') return;
-    toast(finished.isNewUser ? 'Welcome to Applycator' : 'Signed in. Your data is syncing.');
+    toast(finished.isNewUser ? t('auth.welcomeToast') : t('auth.signedInToast'));
     navigate('/', { replace: true });
   }, [finished, session.status, navigate]);
   const done = (isNewUser: boolean) => setFinished({ isNewUser });
@@ -192,21 +195,17 @@ function useFinishSignIn() {
 
   const same = question?.previousEmail === question?.pending.user.email;
   const dialog = question ? (
-    <Sheet title={same ? 'Keep what is on this device?' : 'This device has another account’s data'} onClose={cancel} dialog>
-      <p>
-        {same
-          ? 'This device was connected to an earlier account with the same address. You can keep what is stored here and add it to this account, or remove it.'
-          : `This device still holds the data of ${question.previousEmail}. You are signing in as ${question.pending.user.email}.`}
-      </p>
+    <Sheet title={same ? t('auth.keepDataTitle') : t('auth.otherAccountTitle')} onClose={cancel} dialog>
+      <p>{same ? t('auth.keepDataSameAccount') : t('auth.keepDataOtherAccount', { previous: question.previousEmail, address: question.pending.user.email })}</p>
       <div className="stack" style={{ marginTop: 14 }}>
         <button className={`btn ${same ? 'btn-primary' : ''}`} disabled={busy} onClick={() => choose('merge')}>
-          Keep it and add it to {same ? 'this account' : question.pending.user.email}
+          {same ? t('auth.keepAndAddToThisAccount') : t('auth.keepAndAddTo', { address: question.pending.user.email })}
         </button>
         <button className={`btn ${same ? '' : 'btn-primary'}`} disabled={busy} onClick={() => choose('replace')}>
-          Remove it from this device
+          {t('auth.removeFromDevice')}
         </button>
         <button className="btn btn-quiet" disabled={busy} onClick={cancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </Sheet>
@@ -237,7 +236,7 @@ function PasswordField(props: { label: string; value: string; onChange: (v: stri
           aria-invalid={props.error ? true : undefined}
           onChange={(e) => props.onChange(e.target.value)}
         />
-        <button type="button" className="icon-btn" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} onClick={() => setShown((v) => !v)}>
+        <button type="button" className="icon-btn" aria-label={shown ? t('auth.hidePassword') : t('auth.showPassword')} aria-pressed={shown} onClick={() => setShown((v) => !v)}>
           {shown ? <EyeOff size={20} strokeWidth={1.75} /> : <Eye size={20} strokeWidth={1.75} />}
         </button>
       </div>
@@ -255,6 +254,13 @@ function PasswordField(props: { label: string; value: string; onChange: (v: stri
 
 const Busy = () => <LoaderCircle {...ICON_SMALL} className="spin" aria-hidden />;
 
+/** The test server's mailbox, where codes can be read without sending email. */
+const mailboxLink = (text: string) => (
+  <a href={`${serverUrl() ?? ''}/dev/outbox`} target="_blank" rel="noreferrer">
+    {text}
+  </a>
+);
+
 // ---------------------------------------------------------------------------------------------
 
 export function WelcomePage() {
@@ -262,30 +268,30 @@ export function WelcomePage() {
   const [error, setError] = useState('');
   return (
     <AuthLayout>
-      <h1 className="only-narrow">Your job search, in good order.</h1>
-      <h1 className="only-wide">Get started</h1>
-      <p className="auth-lead">Track every application, keep your experience in one vault, and write better answers, on your phone and your computer.</p>
+      <h1 className="only-narrow">{t('auth.welcomeTitle')}</h1>
+      <h1 className="only-wide">{t('auth.getStarted')}</h1>
+      <p className="auth-lead">{t('auth.welcomeLead')}</p>
       {error && <Notice tone="bad">{error}</Notice>}
       <ServerAddress info={info} onSaved={retry} />
       <GoogleButton info={info} onError={setError} />
       <div className="stack">
         <Link className="btn btn-primary btn-block" to="/signup">
-          Create an account
+          {t('auth.createAnAccount')}
         </Link>
         <Link className="btn btn-block" to="/signin">
-          I already have an account
+          {t('auth.haveAccount')}
         </Link>
       </div>
-      <div className="divider">or</div>
+      <div className="divider">{t('auth.or')}</div>
       <button
         className="btn btn-quiet btn-block"
         // The app opens as soon as this choice is stored.
         onClick={() => void setLocal('localOnly', true)}
       >
-        Use it on this device only
+        {t('auth.useLocally')}
       </button>
       <p className="small muted" style={{ textAlign: 'center', marginTop: 8 }}>
-        No account needed. Nothing leaves this device, and you can add an account later without losing anything.
+        {t('auth.useLocallyHint')}
       </p>
     </AuthLayout>
   );
@@ -316,25 +322,25 @@ export function SignInPage() {
 
   return (
     <AuthLayout>
-      <h1>Welcome back</h1>
-      <p className="auth-lead">Sign in to pick up where you left off.</p>
+      <h1>{t('auth.signInTitle')}</h1>
+      <p className="auth-lead">{t('auth.signInLead')}</p>
       {error && <Notice tone="bad">{error}</Notice>}
       <ServerAddress info={info} onSaved={retry} />
       <GoogleButton info={info} onError={setError} />
       <form onSubmit={submit}>
-        <TextInput label="Email" type="email" value={email} onChange={setEmail} autoComplete="username" inputMode="email" required autoFocus />
-        <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <TextInput label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="username" inputMode="email" required autoFocus />
+        <PasswordField label={t('auth.password')} value={password} onChange={setPassword} autoComplete="current-password" />
         <button className="btn btn-primary btn-block" disabled={busy || !email.trim() || !password}>
           {busy && <Busy />}
-          Sign in
+          {t('common.signIn')}
         </button>
       </form>
       <p className="small link-row">
-        <Link to="/forgot">Forgot your password?</Link>
-        <Link to="/signup">Create an account</Link>
+        <Link to="/forgot">{t('auth.forgotPassword')}</Link>
+        <Link to="/signup">{t('auth.createAnAccount')}</Link>
       </p>
       <p className="small muted link-row">
-        <Link to="/welcome">Back</Link>
+        <Link to="/welcome">{t('common.back')}</Link>
       </p>
       {dialog}
     </AuthLayout>
@@ -371,37 +377,37 @@ export function SignUpPage() {
 
   return (
     <AuthLayout>
-      <h1>Create your account</h1>
-      <p className="auth-lead">Your applications and vault, safe and in step on all your devices.</p>
-      {info?.signup === 'closed' && <Notice>New accounts cannot be created on this server right now.</Notice>}
+      <h1>{t('auth.signUpTitle')}</h1>
+      <p className="auth-lead">{t('auth.signUpLead')}</p>
+      {info?.signup === 'closed' && <Notice>{t('auth.signUpClosed')}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
       <ServerAddress info={info} onSaved={retry} />
       <GoogleButton info={info} onError={setError} />
       <form onSubmit={submit}>
-        <TextInput label="Your name" value={name} onChange={setName} autoComplete="name" error={fields.name} />
-        <TextInput label="Email" type="email" value={email} onChange={setEmail} autoComplete="username" inputMode="email" required error={fields.email} />
+        <TextInput label={t('auth.yourName')} value={name} onChange={setName} autoComplete="name" error={fields.name} />
+        <TextInput label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="username" inputMode="email" required error={fields.email} />
         <PasswordField
-          label="Password"
+          label={t('auth.password')}
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
           meter
           error={fields.password}
-          hint={`At least ${minLength} characters. A few unrelated words work well.`}
+          hint={t('auth.passwordHint', { count: minLength })}
         />
         <label className="check-row" style={{ marginBottom: 10 }}>
           <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span className="small">
-            I have read <Link to="/privacy">what Applycator stores and where</Link>, and agree to it.
+            <T k="auth.acceptPrivacy" tags={{ link: (s) => <Link to="/privacy">{s}</Link> }} />
           </span>
         </label>
         <button className="btn btn-primary btn-block" disabled={busy || !email.trim() || [...password].length < minLength || !accepted}>
           {busy && <Busy />}
-          Create account
+          {t('auth.createAccount')}
         </button>
       </form>
       <p className="small" style={{ marginTop: 16 }}>
-        Already have an account? <Link to="/signin">Sign in</Link>
+        <T k="auth.haveAccountSignIn" tags={{ link: (s) => <Link to="/signin">{s}</Link> }} />
       </p>
     </AuthLayout>
   );
@@ -436,35 +442,29 @@ export function VerifyEmailPage() {
 
   return (
     <AuthLayout>
-      <h1>Check your email</h1>
+      <h1>{t('auth.verifyTitle')}</h1>
       <p className="auth-lead">
-        We sent a 6-digit code to <strong>{email || 'your address'}</strong>. Enter it here to confirm it is yours.
+        <T k={email ? 'auth.verifyLead' : 'auth.verifyLeadNoEmail'} params={{ address: email }} tags={{ b: (s) => <strong>{s}</strong> }} />
       </p>
       {info?.devMailbox && (
         <Notice tone="info">
-          This is a test server, so no email is sent. Read the code in the{' '}
-          <a href={`${serverUrl() ?? ''}/dev/outbox`} target="_blank" rel="noreferrer">
-            development mailbox
-          </a>
-          .
+          <T k="auth.devMailbox" tags={{ link: mailboxLink }} />
         </Notice>
       )}
       {!mayConfirm && (
         <Notice tone="warn">
-          For your security the code only works on the device that asked for the account. <Link to="/signin">Sign in here</Link> with your email and password first, and you will be
-          brought back to enter it.
+          <T k="auth.confirmOnOtherDevice" tags={{ link: (s) => <Link to="/signin">{s}</Link> }} />
         </Notice>
       )}
       {error && <Notice tone="bad">{error}</Notice>}
       {failures >= 2 && (
         <p className="small muted">
-          Still not working? If an account was requested for this address more than once, only the most recent request can be confirmed.{' '}
-          <Link to="/signup">Create the account again</Link> to get a code that works here.
+          <T k="auth.stillNotWorking" tags={{ link: (s) => <Link to="/signup">{s}</Link> }} />
         </p>
       )}
       <form onSubmit={submit}>
         <label className="field">
-          <span className="field-label">Code</span>
+          <span className="field-label">{t('auth.code')}</span>
           <input
             className="code-input"
             value={code}
@@ -472,30 +472,36 @@ export function VerifyEmailPage() {
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="\d{6}"
-            aria-label="Code"
+            aria-label={t('auth.code')}
             autoFocus
           />
         </label>
         <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6}>
           {busy && <Busy />}
-          Confirm
+          {t('common.confirm')}
         </button>
       </form>
       <p className="small muted" style={{ marginTop: 16 }}>
-        Nothing arrived? Check your spam folder, or{' '}
-        <button
-          className="link-btn"
-          disabled={resent}
-          onClick={async () => {
-            await resendVerification(email).catch(() => undefined);
-            setResent(true);
-            toast('If that address is waiting for a code, a new one is on its way.');
-            setTimeout(() => setResent(false), 45_000);
+        <T
+          k="auth.nothingArrived"
+          tags={{
+            resend: (s) => (
+              <button
+                className="link-btn"
+                disabled={resent}
+                onClick={async () => {
+                  await resendVerification(email).catch(() => undefined);
+                  setResent(true);
+                  toast(t('auth.codeResent'));
+                  setTimeout(() => setResent(false), 45_000);
+                }}
+              >
+                {s}
+              </button>
+            ),
+            link: (s) => <Link to="/signup">{s}</Link>,
           }}
-        >
-          send a new code
-        </button>
-        . <Link to="/signup">Use a different address</Link>
+        />
       </p>
       {dialog}
     </AuthLayout>
@@ -529,7 +535,7 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout>
-      <h1>{step === 'ask' ? 'Reset your password' : 'Choose a new password'}</h1>
+      <h1>{step === 'ask' ? t('auth.resetTitle') : t('auth.newPasswordTitle')}</h1>
       {error && <Notice tone="bad">{error}</Notice>}
       {step === 'ask' ? (
         <form
@@ -541,11 +547,11 @@ export function ForgotPasswordPage() {
             });
           }}
         >
-          <p className="auth-lead">Enter the email address of your account and we will send you a code.</p>
-          <TextInput label="Email" type="email" value={email} onChange={setEmail} autoComplete="username" inputMode="email" required autoFocus />
+          <p className="auth-lead">{t('auth.forgotLead')}</p>
+          <TextInput label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="username" inputMode="email" required autoFocus />
           <button className="btn btn-primary btn-block" disabled={busy || !email.trim()}>
             {busy && <Busy />}
-            Send code
+            {t('auth.sendCode')}
           </button>
         </form>
       ) : (
@@ -554,39 +560,35 @@ export function ForgotPasswordPage() {
             e.preventDefault();
             void run(async () => {
               await resetPassword(email, code, password);
-              toast('Password changed. Sign in with the new one.');
+              toast(t('auth.passwordChanged'));
               navigate('/signin', { replace: true });
             });
           }}
         >
           <p className="auth-lead">
-            If <strong>{email}</strong> has an account, an 8-digit code is on its way. It works for 15 minutes.
+            <T k="auth.resetCodeSent" params={{ address: email }} tags={{ b: (s) => <strong>{s}</strong> }} />
           </p>
           {info?.devMailbox && (
             <Notice tone="info">
-              Test server: read the code in the{' '}
-              <a href={`${serverUrl() ?? ''}/dev/outbox`} target="_blank" rel="noreferrer">
-                development mailbox
-              </a>
-              .
+              <T k="auth.devMailboxShort" tags={{ link: mailboxLink }} />
             </Notice>
           )}
           <label className="field">
-            <span className="field-label">Code</span>
-            <input className="code-input" style={{ letterSpacing: '0.18em' }} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" aria-label="Code" autoFocus />
+            <span className="field-label">{t('auth.code')}</span>
+            <input className="code-input" style={{ letterSpacing: '0.18em' }} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" aria-label={t('auth.code')} autoFocus />
           </label>
-          <PasswordField label="New password" value={password} onChange={setPassword} autoComplete="new-password" meter error={fields.password} />
+          <PasswordField label={t('auth.newPassword')} value={password} onChange={setPassword} autoComplete="new-password" meter error={fields.password} />
           <button className="btn btn-primary btn-block" disabled={busy || code.length !== 8 || !password}>
             {busy && <Busy />}
-            Change password
+            {t('auth.changePassword')}
           </button>
           <p className="small muted" style={{ marginTop: 12 }}>
-            Changing your password signs out all your devices.
+            {t('auth.resetSignsOut')}
           </p>
         </form>
       )}
       <p className="small link-row">
-        <Link to="/signin">Back to sign in</Link>
+        <Link to="/signin">{t('auth.backToSignIn')}</Link>
       </p>
     </AuthLayout>
   );
@@ -611,7 +613,7 @@ export function AuthCallbackPage() {
       handled.current = true;
       if (result.status === 'signedIn') await finish(result.auth);
       else if (result.status === 'linked') {
-        toast('Google sign-in was added to your account');
+        toast(t('auth.googleAdded'));
         navigate('/account', { replace: true });
       } else setError(result.reason);
     });
@@ -622,17 +624,17 @@ export function AuthCallbackPage() {
     <AuthLayout>
       {error ? (
         <>
-          <h1>That did not work</h1>
+          <h1>{t('auth.didNotWork')}</h1>
           <Notice tone="bad">{error}</Notice>
           <Link className="btn btn-primary btn-block" to="/signin" replace>
-            Back to sign in
+            {t('auth.backToSignIn')}
           </Link>
         </>
       ) : (
         <>
-          <h1>Signing you in…</h1>
+          <h1>{t('auth.signingYouIn')}</h1>
           <p className="auth-lead row">
-            <Busy /> One moment.
+            <Busy /> {t('auth.oneMoment')}
           </p>
         </>
       )}
@@ -650,37 +652,31 @@ export function PrivacyPage() {
           <BrandMark />
           <Wordmark />
         </div>
-        <h1>What Applycator stores, and where</h1>
-        <p className="auth-lead">The short version: your data is yours. It is kept to run the app for you, and for nothing else.</p>
+        <h1>{t('auth.privacyTitle')}</h1>
+        <p className="auth-lead">{t('auth.privacyLead')}</p>
 
-        <h2 className="section-label">On your device</h2>
-        <p>Everything you enter is stored on the device first, so the app works without a connection. Without an account, it never leaves that device.</p>
+        <h2 className="section-label">{t('auth.privacyDeviceTitle')}</h2>
+        <p>{t('auth.privacyDevice')}</p>
 
-        <h2 className="section-label">With an account</h2>
-        <p>
-          A copy of your applications, vault entries, documents, drafts and settings is kept on the server so that your devices stay in step. It is encrypted where it is stored. The server also keeps what an account needs: your
-          email address and name, a one-way hash of your password (never the password), and, if you use it, the identifier of your Google account.
-        </p>
-        <p>For your security the server records sign-ins and account changes (time, IP address, browser). You can see this record under Account. It is deleted after 180 days.</p>
+        <h2 className="section-label">{t('auth.privacyAccountTitle')}</h2>
+        <p>{t('auth.privacyAccount')}</p>
+        <p>{t('auth.privacyRecord')}</p>
 
-        <h2 className="section-label">What never reaches the server</h2>
-        <p>Keys for AI providers stay on the device where you typed them. When you use an AI feature, the text it needs goes straight from your device to the provider you chose, under your own key.</p>
+        <h2 className="section-label">{t('auth.privacyNeverTitle')}</h2>
+        <p>{t('auth.privacyNever')}</p>
 
-        <h2 className="section-label">What is not done</h2>
-        <p>No advertising, no analytics, no tracking, no selling or sharing of your data. Emails are plain text with no tracking.</p>
+        <h2 className="section-label">{t('auth.privacyNotDoneTitle')}</h2>
+        <p>{t('auth.privacyNotDone')}</p>
 
-        <h2 className="section-label">Your choices</h2>
-        <p>
-          Under Account you can download everything the server holds about you, sign out any device, and delete your account. Deleting it erases your data from the server at once. Sign-ups that are never confirmed are removed
-          after 7 days.
-        </p>
+        <h2 className="section-label">{t('auth.privacyChoicesTitle')}</h2>
+        <p>{t('auth.privacyChoices')}</p>
 
-        <h2 className="section-label">Terms</h2>
-        <p>Use Applycator for your own job search. Do not try to access other people’s accounts or disrupt the service. The service is provided as it is, without a guarantee that it is always available: keep your own copies of documents that matter.</p>
-        <p className="small muted">Draft for testing. Before this is offered to the public, have these texts reviewed and name the operator and a contact address here.</p>
+        <h2 className="section-label">{t('auth.termsTitle')}</h2>
+        <p>{t('auth.terms')}</p>
+        <p className="small muted">{t('auth.draftNote')}</p>
 
         <button className="btn" style={{ alignSelf: 'flex-start', marginTop: 12 }} onClick={() => navigate(-1)}>
-          Back
+          {t('common.back')}
         </button>
       </main>
     </div>

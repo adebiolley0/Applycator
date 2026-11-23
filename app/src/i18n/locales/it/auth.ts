@@ -1,4 +1,107 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/auth.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  tagline: 'Ogni candidatura, <em>in perfetto ordine.</em>',
+  featurePaste: 'Incolla il link di un annuncio. Applycator lo legge ed elenca ciò che viene richiesto.',
+  featureVault: 'Tieni la tua esperienza in una cassaforte e riusala in ogni candidatura.',
+  featureDevices: 'Scrivi sul computer, controlla sul telefono. Tutto resta allineato.',
+  privacyTitle: 'Cosa conserva Applycator, e dove',
+
+  serverUnreachable: 'Impossibile raggiungere il server. È in esecuzione?',
+  serverUnreachableAt: 'Impossibile raggiungere il server all’indirizzo {url}. È in esecuzione?',
+  tryAgain: 'Riprova',
+  serverIs: 'Server: {url}',
+  serverIsThisSite: 'Server: questo sito',
+  change: 'Modifica',
+  serverAddress: 'Indirizzo del server',
+  serverAddressHint: 'Dove è in esecuzione il tuo server Applycator. Per un server sul tuo computer, usa il suo indirizzo nella tua rete, per esempio {example}.',
+  useThisServer: 'Usa questo server',
+  continueWithGoogle: 'Continua con Google',
+  or: 'oppure',
+
+  welcomeToast: 'Benvenuto in Applycator',
+  signedInToast: 'Accesso effettuato. I tuoi dati si stanno sincronizzando.',
+  keepDataTitle: 'Tenere i dati su questo dispositivo?',
+  otherAccountTitle: 'Questo dispositivo contiene i dati di un altro account',
+  keepDataSameAccount: 'Questo dispositivo era collegato a un account precedente con lo stesso indirizzo. Puoi tenere ciò che è salvato qui e aggiungerlo a questo account, oppure rimuoverlo.',
+  keepDataOtherAccount: 'Questo dispositivo contiene ancora i dati di {previous}. Stai per accedere come {address}.',
+  keepAndAddToThisAccount: 'Tienili e aggiungili a questo account',
+  keepAndAddTo: 'Tienili e aggiungili a {address}',
+  removeFromDevice: 'Rimuovili da questo dispositivo',
+  showPassword: 'Mostra password',
+  hidePassword: 'Nascondi password',
+
+  welcomeTitle: 'La tua ricerca di lavoro, in perfetto ordine.',
+  getStarted: 'Inizia',
+  welcomeLead: 'Segui ogni candidatura, tieni la tua esperienza in una cassaforte e scrivi risposte migliori, sul telefono e sul computer.',
+  createAnAccount: 'Crea un account',
+  haveAccount: 'Ho già un account',
+  useLocally: 'Usalo solo su questo dispositivo',
+  useLocallyHint: 'Nessun account necessario. Nulla lascia questo dispositivo, e potrai aggiungere un account in seguito senza perdere niente.',
+
+  signInTitle: 'Bentornato',
+  signInLead: 'Accedi per riprendere da dove avevi lasciato.',
+  email: 'Email',
+  password: 'Password',
+  forgotPassword: 'Password dimenticata?',
+
+  signUpTitle: 'Crea il tuo account',
+  signUpLead: 'Le tue candidature e la tua cassaforte, al sicuro e allineate su tutti i tuoi dispositivi.',
+  signUpClosed: 'Al momento non è possibile creare nuovi account su questo server.',
+  yourName: 'Il tuo nome',
+  passwordHint: {
+    one: 'Almeno {count} carattere. Qualche parola senza legami tra loro funziona bene.',
+    other: 'Almeno {count} caratteri. Qualche parola senza legami tra loro funziona bene.',
+  },
+  acceptPrivacy: 'Ho letto <link>cosa conserva Applycator e dove</link>, e lo accetto.',
+  createAccount: 'Crea account',
+  haveAccountSignIn: 'Hai già un account? <link>Accedi</link>',
+
+  verifyTitle: 'Controlla la tua email',
+  verifyLead: 'Abbiamo inviato un codice di 6 cifre a <b>{address}</b>. Inseriscilo qui per confermare che l’indirizzo è tuo.',
+  verifyLeadNoEmail: 'Abbiamo inviato un codice di 6 cifre al <b>tuo indirizzo</b>. Inseriscilo qui per confermare che è tuo.',
+  devMailbox: 'Questo è un server di prova, quindi non viene inviata nessuna email. Leggi il codice nella <link>casella di sviluppo</link>.',
+  confirmOnOtherDevice:
+    'Per la tua sicurezza il codice funziona solo sul dispositivo da cui è stato richiesto l’account. <link>Accedi qui</link> con email e password, poi tornerai qui per inserirlo.',
+  stillNotWorking:
+    'Ancora niente? Se per questo indirizzo è stato richiesto un account più di una volta, si può confermare solo la richiesta più recente. <link>Crea di nuovo l’account</link> per ricevere un codice che funzioni qui.',
+  code: 'Codice',
+  nothingArrived: 'Non è arrivato niente? Controlla la cartella spam, oppure <resend>chiedi un nuovo codice</resend>. <link>Usa un altro indirizzo</link>',
+  codeResent: 'Se quell’indirizzo è in attesa di un codice, ne sta arrivando uno nuovo.',
+
+  resetTitle: 'Reimposta la password',
+  newPasswordTitle: 'Scegli una nuova password',
+  forgotLead: 'Inserisci l’indirizzo email del tuo account e ti invieremo un codice.',
+  sendCode: 'Invia codice',
+  passwordChanged: 'Password cambiata. Accedi con quella nuova.',
+  resetCodeSent: 'Se <b>{address}</b> ha un account, sta arrivando un codice di 8 cifre. È valido per 15 minuti.',
+  devMailboxShort: 'Server di prova: leggi il codice nella <link>casella di sviluppo</link>.',
+  newPassword: 'Nuova password',
+  changePassword: 'Cambia password',
+  resetSignsOut: 'Cambiando la password verrai disconnesso da tutti i tuoi dispositivi.',
+  backToSignIn: 'Torna all’accesso',
+
+  googleAdded: 'L’accesso con Google è stato aggiunto al tuo account',
+  didNotWork: 'Non ha funzionato',
+  signingYouIn: 'Accesso in corso…',
+  oneMoment: 'Un momento.',
+
+  privacyLead: 'In breve: i tuoi dati sono tuoi. Vengono conservati per far funzionare l’app per te, e per nient’altro.',
+  privacyDeviceTitle: 'Sul tuo dispositivo',
+  privacyDevice: 'Tutto ciò che inserisci viene salvato prima sul dispositivo, così l’app funziona anche senza connessione. Senza account, non lascia mai quel dispositivo.',
+  privacyAccountTitle: 'Con un account',
+  privacyAccount:
+    'Una copia delle tue candidature, delle voci della cassaforte, dei documenti, delle bozze e delle impostazioni viene conservata sul server, così i tuoi dispositivi restano allineati. Viene archiviata in forma cifrata. Il server conserva anche ciò che serve a un account: il tuo indirizzo email e il tuo nome, un hash non reversibile della password (mai la password) e, se lo usi, l’identificativo del tuo account Google.',
+  privacyRecord: 'Per la tua sicurezza il server registra ogni accesso e ogni modifica all’account (ora, indirizzo IP, browser). Puoi vedere questo registro in Account. Viene eliminato dopo 180 giorni.',
+  privacyNeverTitle: 'Cosa non arriva mai al server',
+  privacyNever: 'Le chiavi dei fornitori di IA restano sul dispositivo in cui le hai inserite. Quando usi una funzione di IA, il testo necessario va direttamente dal tuo dispositivo al fornitore che hai scelto, con la tua chiave.',
+  privacyNotDoneTitle: 'Cosa non viene fatto',
+  privacyNotDone: 'Niente pubblicità, niente analisi, niente tracciamento, nessuna vendita o condivisione dei tuoi dati. Le email sono in testo semplice, senza tracciamento.',
+  privacyChoicesTitle: 'Le tue scelte',
+  privacyChoices:
+    'In Account puoi scaricare tutto ciò che il server conserva su di te, disconnettere qualsiasi dispositivo ed eliminare il tuo account. L’eliminazione cancella subito i tuoi dati dal server. Le registrazioni mai confermate vengono rimosse dopo 7 giorni.',
+  termsTitle: 'Condizioni',
+  terms: 'Usa Applycator per la tua ricerca di lavoro. Non cercare di accedere agli account di altre persone né di disturbare il servizio. Il servizio è fornito così com’è, senza garanzia che sia sempre disponibile: conserva copie dei documenti importanti.',
+  draftNote: 'Bozza per i test. Prima di offrire il servizio al pubblico, fai rivedere questi testi e indica qui il gestore e un indirizzo di contatto.',
+} satisfies Translation<typeof en>;

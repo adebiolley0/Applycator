@@ -1,4 +1,107 @@
 import type { Translation } from '../../../../../shared/i18n/check.ts';
 import type en from '../en/auth.ts';
 
-export default {} as Translation<typeof en>;
+export default {
+  tagline: 'Jede Bewerbung, <em>gut sortiert.</em>',
+  featurePaste: 'Füge einen Link zur Stelle ein. Applycator liest die Stellenanzeige und listet auf, was verlangt wird.',
+  featureVault: 'Bewahre deine Erfahrung in einem Tresor auf und nutze sie für jede Bewerbung.',
+  featureDevices: 'Am Computer schreiben, am Handy nachsehen. Alles bleibt auf dem gleichen Stand.',
+  privacyTitle: 'Was Applycator speichert, und wo',
+
+  serverUnreachable: 'Der Server ist nicht erreichbar. Läuft er?',
+  serverUnreachableAt: 'Der Server unter {url} ist nicht erreichbar. Läuft er?',
+  tryAgain: 'Erneut versuchen',
+  serverIs: 'Server: {url}',
+  serverIsThisSite: 'Server: diese Website',
+  change: 'Ändern',
+  serverAddress: 'Serveradresse',
+  serverAddressHint: 'Wo dein Applycator-Server läuft. Für einen Server auf deinem eigenen Computer nimm seine Adresse im Netzwerk, zum Beispiel {example}.',
+  useThisServer: 'Diesen Server verwenden',
+  continueWithGoogle: 'Weiter mit Google',
+  or: 'oder',
+
+  welcomeToast: 'Willkommen bei Applycator',
+  signedInToast: 'Angemeldet. Deine Daten werden synchronisiert.',
+  keepDataTitle: 'Daten auf diesem Gerät behalten?',
+  otherAccountTitle: 'Auf diesem Gerät sind Daten eines anderen Kontos',
+  keepDataSameAccount: 'Dieses Gerät war mit einem früheren Konto mit derselben Adresse verbunden. Du kannst die Daten hier behalten und zu diesem Konto hinzufügen oder sie entfernen.',
+  keepDataOtherAccount: 'Auf diesem Gerät sind noch die Daten von {previous}. Du meldest dich als {address} an.',
+  keepAndAddToThisAccount: 'Behalten und zu diesem Konto hinzufügen',
+  keepAndAddTo: 'Behalten und zu {address} hinzufügen',
+  removeFromDevice: 'Von diesem Gerät entfernen',
+  showPassword: 'Passwort anzeigen',
+  hidePassword: 'Passwort verbergen',
+
+  welcomeTitle: 'Deine Jobsuche, gut sortiert.',
+  getStarted: 'Los geht’s',
+  welcomeLead: 'Behalte jede Bewerbung im Blick, sammle deine Erfahrung in einem Tresor und schreib bessere Antworten – am Handy und am Computer.',
+  createAnAccount: 'Konto erstellen',
+  haveAccount: 'Ich habe schon ein Konto',
+  useLocally: 'Nur auf diesem Gerät nutzen',
+  useLocallyHint: 'Kein Konto nötig. Nichts verlässt dieses Gerät, und du kannst später ein Konto hinzufügen, ohne etwas zu verlieren.',
+
+  signInTitle: 'Willkommen zurück',
+  signInLead: 'Melde dich an und mach da weiter, wo du aufgehört hast.',
+  email: 'E-Mail',
+  password: 'Passwort',
+  forgotPassword: 'Passwort vergessen?',
+
+  signUpTitle: 'Erstelle dein Konto',
+  signUpLead: 'Deine Bewerbungen und dein Tresor – sicher und auf allen deinen Geräten auf dem gleichen Stand.',
+  signUpClosed: 'Auf diesem Server können gerade keine neuen Konten erstellt werden.',
+  yourName: 'Dein Name',
+  passwordHint: {
+    one: 'Mindestens {count} Zeichen. Ein paar Wörter, die nichts miteinander zu tun haben, eignen sich gut.',
+    other: 'Mindestens {count} Zeichen. Ein paar Wörter, die nichts miteinander zu tun haben, eignen sich gut.',
+  },
+  acceptPrivacy: 'Ich habe gelesen, <link>was Applycator speichert und wo</link>, und bin einverstanden.',
+  createAccount: 'Konto erstellen',
+  haveAccountSignIn: 'Du hast schon ein Konto? <link>Anmelden</link>',
+
+  verifyTitle: 'Sieh in deinen E-Mails nach',
+  verifyLead: 'Wir haben einen 6-stelligen Code an <b>{address}</b> geschickt. Gib ihn hier ein, um zu bestätigen, dass die Adresse dir gehört.',
+  verifyLeadNoEmail: 'Wir haben einen 6-stelligen Code an <b>deine Adresse</b> geschickt. Gib ihn hier ein, um zu bestätigen, dass sie dir gehört.',
+  devMailbox: 'Das ist ein Testserver, es wird keine E-Mail verschickt. Lies den Code im <link>Entwicklungs-Postfach</link>.',
+  confirmOnOtherDevice:
+    'Zu deiner Sicherheit funktioniert der Code nur auf dem Gerät, auf dem das Konto beantragt wurde. <link>Melde dich hier an</link> – mit deiner E-Mail-Adresse und deinem Passwort –, danach kommst du zurück, um ihn einzugeben.',
+  stillNotWorking:
+    'Klappt es immer noch nicht? Wenn für diese Adresse mehrmals ein Konto beantragt wurde, kann nur die neueste Anfrage bestätigt werden. <link>Erstelle das Konto noch einmal</link>, um einen Code zu bekommen, der hier funktioniert.',
+  code: 'Code',
+  nothingArrived: 'Nichts angekommen? Sieh im Spam-Ordner nach oder <resend>fordere einen neuen Code an</resend>. <link>Andere Adresse verwenden</link>',
+  codeResent: 'Wenn diese Adresse auf einen Code wartet, ist ein neuer unterwegs.',
+
+  resetTitle: 'Passwort zurücksetzen',
+  newPasswordTitle: 'Wähle ein neues Passwort',
+  forgotLead: 'Gib die E-Mail-Adresse deines Kontos ein, dann schicken wir dir einen Code.',
+  sendCode: 'Code senden',
+  passwordChanged: 'Passwort geändert. Melde dich mit dem neuen an.',
+  resetCodeSent: 'Wenn es zu <b>{address}</b> ein Konto gibt, ist ein 8-stelliger Code unterwegs. Er gilt 15 Minuten.',
+  devMailboxShort: 'Testserver: Lies den Code im <link>Entwicklungs-Postfach</link>.',
+  newPassword: 'Neues Passwort',
+  changePassword: 'Passwort ändern',
+  resetSignsOut: 'Wenn du dein Passwort änderst, wirst du auf allen Geräten abgemeldet.',
+  backToSignIn: 'Zurück zur Anmeldung',
+
+  googleAdded: 'Die Anmeldung mit Google wurde deinem Konto hinzugefügt',
+  didNotWork: 'Das hat nicht geklappt',
+  signingYouIn: 'Du wirst angemeldet…',
+  oneMoment: 'Einen Moment.',
+
+  privacyLead: 'Kurz gesagt: Deine Daten gehören dir. Sie werden gespeichert, damit die App für dich funktioniert, und für nichts anderes.',
+  privacyDeviceTitle: 'Auf deinem Gerät',
+  privacyDevice: 'Alles, was du eingibst, wird zuerst auf dem Gerät gespeichert, damit die App auch ohne Verbindung funktioniert. Ohne Konto verlässt nichts dieses Gerät.',
+  privacyAccountTitle: 'Mit einem Konto',
+  privacyAccount:
+    'Eine Kopie deiner Bewerbungen, Tresor-Einträge, Dokumente, Entwürfe und Einstellungen wird auf dem Server gespeichert, damit deine Geräte auf dem gleichen Stand bleiben. Sie wird dort verschlüsselt gespeichert. Außerdem speichert der Server, was ein Konto braucht: deine E-Mail-Adresse und deinen Namen, einen Einweg-Hash deines Passworts (nie das Passwort selbst) und, falls du sie nutzt, die Kennung deines Google-Kontos.',
+  privacyRecord: 'Zu deiner Sicherheit protokolliert der Server Anmeldungen und Änderungen am Konto (Zeit, IP-Adresse, Browser). Du findest dieses Protokoll unter Konto. Es wird nach 180 Tagen gelöscht.',
+  privacyNeverTitle: 'Was nie auf den Server gelangt',
+  privacyNever: 'Schlüssel für KI-Anbieter bleiben auf dem Gerät, auf dem du sie eingegeben hast. Wenn du eine KI-Funktion nutzt, geht der nötige Text direkt von deinem Gerät an den Anbieter deiner Wahl, mit deinem eigenen Schlüssel.',
+  privacyNotDoneTitle: 'Was nicht passiert',
+  privacyNotDone: 'Keine Werbung, keine Analyse, kein Tracking, kein Verkauf und keine Weitergabe deiner Daten. E-Mails sind reiner Text ohne Tracking.',
+  privacyChoicesTitle: 'Deine Möglichkeiten',
+  privacyChoices:
+    'Unter Konto kannst du alles herunterladen, was der Server über dich speichert, jedes Gerät abmelden und dein Konto löschen. Beim Löschen werden deine Daten sofort vom Server entfernt. Registrierungen, die nie bestätigt werden, werden nach 7 Tagen gelöscht.',
+  termsTitle: 'Nutzungsbedingungen',
+  terms: 'Nutze Applycator für deine eigene Jobsuche. Versuche nicht, auf Konten anderer zuzugreifen oder den Dienst zu stören. Der Dienst wird so bereitgestellt, wie er ist, ohne Garantie, dass er immer verfügbar ist: Bewahre eigene Kopien wichtiger Dokumente auf.',
+  draftNote: 'Entwurf zum Testen. Bevor das öffentlich angeboten wird, diese Texte prüfen lassen und hier den Betreiber und eine Kontaktadresse nennen.',
+} satisfies Translation<typeof en>;

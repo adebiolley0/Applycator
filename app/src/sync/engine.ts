@@ -15,6 +15,7 @@ import { db, getLocal, setLocal } from '../db';
 import { nowIso, uid } from '../core/domain';
 import { ApiError, NoServerError, OfflineError, api, downloadFile, uploadFile } from './api';
 import { markAsRemote, type OutboxEntry } from './tracking';
+import { t } from '../i18n';
 
 /**
  * Keeps this device's database and the account on the server in step.
@@ -214,9 +215,9 @@ async function keepConflictCopies(conflicts: { table: string; id: string; theirs
       id: uid(),
       itemId: item.id,
       applicationId: item.applicationId,
-      name: 'From your other device',
+      name: t('sync.conflictCopyName'),
       content: c.theirs,
-      note: 'This text was changed on two devices at the same time. The other device’s version is kept here; restore it if it is the one you want.',
+      note: t('sync.conflictCopyNote'),
       locked: false,
       createdAt: nowIso(),
     });
@@ -382,7 +383,7 @@ const wakeUpload = () => uploads.wake();
 
 function describe(e: unknown): Partial<SyncStatus> {
   if (e instanceof OfflineError || e instanceof NoServerError) return { phase: 'offline', error: e.message };
-  if (e instanceof ApiError && e.code === 'rate_limited') return { phase: 'error', error: 'The server is busy. Trying again shortly.' };
+  if (e instanceof ApiError && e.code === 'rate_limited') return { phase: 'error', error: t('sync.serverBusy') };
   return { phase: 'error', error: e instanceof Error ? e.message : String(e) };
 }
 
@@ -396,7 +397,7 @@ async function run(signal: AbortSignal): Promise<void> {
   let stuck = 0;
   const settle = () => {
     if (!uploaded || !downloaded) return;
-    if (stuck > 0) setStatus({ phase: 'error', error: `${stuck} item${stuck === 1 ? '' : 's'} could not be uploaded (too large, or your storage is full).` });
+    if (stuck > 0) setStatus({ phase: 'error', error: t('sync.notUploaded', { count: stuck }) });
     else setStatus({ phase: 'idle', lastSyncedAt: Date.now(), error: undefined });
   };
 
