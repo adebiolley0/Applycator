@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Download, FileText, PenLine, Plus, Send, Trash2 } from 'lucide-react';
-import { db, submitItem } from '../db';
+import { Check, Copy, Download, ExternalLink, FileText, PenLine, Plus, Send, Trash2 } from 'lucide-react';
+import { db, setStatus as setAppStatus, submitItem } from '../db';
 import type { Application, SubmitItem, SubmitKind, SubmitStatus, VaultDocument } from '../core/types';
-import { SUBMIT_KINDS, SUBMIT_STATUSES, countWords, fmtDate, isTextItem, uid } from '../core/domain';
-import { Empty, ICON_SMALL, Select, Sheet, TextInput, confirmDialog, toast } from './common';
-import { detectAts, fetchPosting } from '../core/ats';
-import { t } from '../i18n';
+import { SUBMIT_KINDS, SUBMIT_STATUSES, countWords, fmtDate, isTextItem, statusLabel, uid } from '../core/domain';
+import { Empty, ICON_SMALL, Select, Sheet, TextInput, confirmDialog, toast, useSettings } from './common';
+import { detectAts, fetchPosting, type FormQuestion } from '../core/ats';
+import { formFields } from '../actions';
+import { formatList, t } from '../i18n';
+import { canPrefill, openForm, stillToDo } from '../apply';
+import { copyText, saveOrShare } from '../core/export';
 
 const STATUS_CLASS: Record<SubmitStatus, string> = {
   todo: '',
@@ -29,11 +32,13 @@ export function SubmitTab({ app }: { app: Application }) {
     setImporting(true);
     try {
       const posting = await fetchPosting(app.jobUrl);
-      const have = new Set(items.map((i) => i.label.trim().toLowerCase()));
-      const kinds = new Set(items.map((i) => i.kind));
-      const fresh = posting.questions.filter(
-        (q) => !have.has(q.label.trim().toLowerCase()) && !((q.kind === 'cv' || q.kind === 'cover_letter') && kinds.has(q.kind)),
-      );
+      // An item already here gets the form's details (where it goes, its choices); the rest is added.
+      const fresh: FormQuestion[] = [];
+      for (const q of posting.questions) {
+        const same = items.find((i) => i.label.trim().toLowerCase() === q.label.trim().toLowerCase() || ((q.kind === 'cv' || q.kind === 'cover_letter') && i.kind === q.kind));
+        if (same) await db.submitItems.update(same.id, formFields(q));
+        else fresh.push(q);
+      }
       await db.submitItems.bulkAdd(
         fresh.map((q, n) => ({
           id: uid(),
@@ -41,7 +46,7 @@ export function SubmitTab({ app }: { app: Application }) {
           kind: q.kind,
           label: q.label,
           required: q.required,
-          ...(q.prompt ? { prompt: q.prompt } : {}),
+          ...formFields(q),
           status: 'todo' as const,
           content: '',
           order: items.length + n,
@@ -55,6 +60,42 @@ export function SubmitTab({ app }: { app: Application }) {
     }
   }
   const done = items.filter((i) => i.status === 'ready' || i.status === 'submitted').length;
+  const settings = useSettings();
+  const company = useLiveQuery(() => db.companies.get(app.companyId), [app.companyId]);
+  const [panel, setPanel] = useState(false);
+  const missing = stillToDo(items);
+  const prefill = Boolean(app.jobUrl) && canPrefill(app.jobUrl);
+  const noProfile = !settings.profile.name.trim() && !settings.profile.email.trim();
+
+  async function setAnswer(item: SubmitItem, answer: string[]) {
+    const status = answer.length ? (item.status === 'todo' ? 'ready' : item.status) : item.status === 'ready' ? 'todo' : item.status;
+    await db.submitItems.update(item.id, { answer, status });
+  }
+
+  async function askIfSent() {
+    if (app.status !== 'saved' && app.status !== 'preparing') return;
+    const applied = statusLabel('applied');
+    const yes = await confirmDialog({
+      title: t('submit.didYouSendTitle'),
+      message: t('submit.didYouSendMessage', { status: applied }),
+      confirmLabel: t('submit.yesSent', { status: applied }),
+      cancelLabel: t('submit.notYet'),
+    });
+    if (yes) await markApplied();
+  }
+
+  async function markApplied() {
+    await setAppStatus(app, 'applied');
+    setPanel(false);
+    toast(t('submit.markedApplied', { status: statusLabel('applied') }));
+  }
+
+  async function apply() {
+    // The phone apps fill the form in; elsewhere the form opens next to a panel to copy from.
+    const how = await openForm(app, items, settings.profile, company?.name ?? '');
+    if (how === 'filled') await askIfSent();
+    else setPanel(true);
+  }
 
   async function setStatus(item: SubmitItem, status: SubmitStatus) {
     if (status === 'submitted') await submitItem(item);
@@ -101,6 +142,7 @@ export function SubmitTab({ app }: { app: Application }) {
                   .join(' · ')}
               </div>
               {item.prompt && <p className="item-prompt">{item.prompt}</p>}
+              {item.options?.length ? <Choices item={item} onChange={(answer) => void setAnswer(item, answer)} /> : null}
               {!text && (item.kind === 'cv' || item.kind === 'file') && (
                 <select
                   style={{ marginTop: 10 }}
@@ -124,7 +166,7 @@ export function SubmitTab({ app }: { app: Application }) {
                 </select>
               )}
               <div className="row-wrap" style={{ marginTop: 10 }}>
-                {text && (
+                {text && !item.options?.length && (
                   <Link className="btn btn-primary btn-small" to={`/app/${app.id}/write/${item.id}`}>
                     {item.content ? <FileText {...ICON_SMALL} aria-hidden /> : <PenLine {...ICON_SMALL} aria-hidden />}
                     {item.content ? t('submit.openDraft') : t('submit.startWriting')}
@@ -169,8 +211,132 @@ export function SubmitTab({ app }: { app: Application }) {
           {importing ? t('submit.gettingQuestions') : t('submit.getQuestions')}
         </button>
       )}
+      {items.length > 0 && (
+        <div className="apply-box">
+          <button className="btn btn-primary btn-block" disabled={!app.jobUrl || missing.length > 0} onClick={() => void apply()}>
+            <ExternalLink {...ICON_SMALL} aria-hidden />
+            {t('submit.applyButton')}
+          </button>
+          <p className="small muted">
+            {!app.jobUrl
+              ? t('submit.applyNoLink', { tab: t('application.tabOverview') })
+              : missing.length
+                ? t('submit.applyNotReady', { items: formatList(missing.map((i) => i.label)) })
+                : prefill
+                  ? t('submit.applyPrefillHint')
+                  : t('submit.applyCopyHint')}
+          </p>
+          {app.jobUrl && noProfile && <p className="small muted">{t('submit.profileMissing', { section: t('settings.aboutYou') })}</p>}
+        </div>
+      )}
+      {panel && (
+        <AnswersSheet
+          items={items}
+          docs={docs}
+          profile={settings.profile}
+          onReopen={() => void openForm(app, items, settings.profile, company?.name ?? '')}
+          onSent={() => void markApplied()}
+          onClose={() => setPanel(false)}
+        />
+      )}
       {adding && <AddItemSheet applicationId={app.id} order={items.length} onClose={() => setAdding(false)} />}
     </div>
+  );
+}
+
+/** Choices from the form: one answer (looks like radio buttons) or several (toggles). */
+function Choices({ item, onChange }: { item: SubmitItem; onChange: (answer: string[]) => void }) {
+  const chosen = item.answer ?? [];
+  const many = item.input === 'multi';
+  return (
+    <div className="choice-list" role="group" aria-label={t('submit.choiceFor', { item: item.label })}>
+      {item.options!.map((option) => {
+        const on = chosen.includes(option);
+        return (
+          <button
+            key={option}
+            type="button"
+            className="choice"
+            aria-pressed={on}
+            onClick={() => onChange(many ? (on ? chosen.filter((c) => c !== option) : [...chosen, option]) : on ? [] : [option])}
+          >
+            {on && <Check {...ICON_SMALL} aria-hidden />}
+            {option}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Everything to put into the form, to copy across when the app cannot fill it in. */
+function AnswersSheet(props: {
+  items: SubmitItem[];
+  docs: VaultDocument[];
+  profile: { name: string; email: string; phone: string };
+  onReopen: () => void;
+  onSent: () => void;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState('');
+  const copy = async (key: string, value: string) => {
+    await copyText(value);
+    setCopied(key);
+  };
+  const rows: { key: string; label: string; value: string }[] = [
+    { key: 'name', label: t('submit.fieldName'), value: props.profile.name },
+    { key: 'email', label: t('submit.fieldEmail'), value: props.profile.email },
+    { key: 'phone', label: t('submit.fieldPhone'), value: props.profile.phone },
+  ].filter((r) => r.value.trim());
+  for (const item of props.items) {
+    if (item.options?.length) {
+      if (item.answer?.length) rows.push({ key: item.id, label: item.label, value: item.answer.join(', ') });
+    } else if (isTextItem(item.kind) && item.content.trim()) rows.push({ key: item.id, label: item.label, value: item.content.trim() });
+  }
+  const files = props.items
+    .map((item) => ({ item, doc: props.docs.find((d) => d.id === item.documentId) }))
+    .filter((f): f is { item: SubmitItem; doc: VaultDocument } => Boolean(f.doc?.blob));
+
+  return (
+    <Sheet title={t('submit.panelTitle')} onClose={props.onClose}>
+      <p className="small muted">{t('submit.panelIntro')}</p>
+      <div className="list">
+        {rows.map((r) => (
+          <div key={r.key} className="answer-row">
+            <div className="answer-text">
+              <span className="small muted">{r.label}</span>
+              <span className="answer-value">{r.value}</span>
+            </div>
+            <button className="btn btn-small" onClick={() => void copy(r.key, r.value)} aria-label={`${t('submit.copy')}: ${r.label}`}>
+              {copied === r.key ? <Check {...ICON_SMALL} aria-hidden /> : <Copy {...ICON_SMALL} aria-hidden />}
+              {copied === r.key ? t('submit.copied') : t('submit.copy')}
+            </button>
+          </div>
+        ))}
+        {files.map(({ item, doc }) => (
+          <div key={item.id} className="answer-row">
+            <div className="answer-text">
+              <span className="small muted">{item.label}</span>
+              <span className="answer-value">{doc.name}</span>
+            </div>
+            <button className="btn btn-small" onClick={() => void saveOrShare(/\.\w{2,4}$/.test(doc.name) ? doc.name : `${doc.name}.pdf`, doc.blob!)}>
+              <Download {...ICON_SMALL} aria-hidden />
+              {t('submit.saveFile')}
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="row-wrap" style={{ marginTop: 12 }}>
+        <button className="btn" onClick={props.onReopen}>
+          <ExternalLink {...ICON_SMALL} aria-hidden />
+          {t('submit.openFormAgain')}
+        </button>
+        <button className="btn btn-primary" onClick={props.onSent}>
+          <Send {...ICON_SMALL} aria-hidden />
+          {t('submit.sentIt')}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 

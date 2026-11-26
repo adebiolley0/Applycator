@@ -1,4 +1,4 @@
-import type { AtsKind, SubmitKind } from './types';
+import type { AtsKind, FormInput, SubmitKind } from './types';
 import { htmlToText, parseDateLoose } from './parser';
 import { t } from '../i18n';
 
@@ -14,8 +14,12 @@ export interface FormQuestion {
   kind: SubmitKind;
   label: string;
   required: boolean;
-  /** Instructions under the question on the form, and the choices offered, if any. */
+  /** Instructions under the question on the form. */
   prompt?: string;
+  /** The form's key for the field, how it is answered, and the choices offered. */
+  fieldKey?: string;
+  input?: FormInput;
+  options?: string[];
 }
 
 export interface NormalisedPosting {
@@ -130,23 +134,22 @@ export function normaliseGreenhouse(data: any, url: string, board: string): Norm
     const label = String(q.label ?? '').trim();
     if (!label) continue;
     const required = Boolean(q.required);
+    const description = q.description ? htmlToText(decodeEntities(String(q.description))).trim() : '';
+    const prompt = description || undefined;
     if (names.some((n) => n === 'resume' || n === 'resume_text')) {
-      questions.push({ kind: 'cv', label: t('domain.kindCv'), required });
+      questions.push({ kind: 'cv', label: t('domain.kindCv'), required, fieldKey: 'resume', input: 'file' });
     } else if (names.some((n) => n === 'cover_letter' || n === 'cover_letter_text')) {
-      questions.push({ kind: 'cover_letter', label: t('domain.kindCoverLetter'), required });
+      questions.push({ kind: 'cover_letter', label: t('domain.kindCoverLetter'), required, fieldKey: 'cover_letter', input: 'file' });
     } else {
       const type = String(fields[0]?.type ?? '');
+      const fieldKey = names[0] || undefined;
       if (type === 'input_file') {
-        questions.push({ kind: 'file', label, required });
+        questions.push({ kind: 'file', label, required, prompt, fieldKey, input: 'file' });
       } else if (type.startsWith('multi_value')) {
-        const options = (fields[0]?.values ?? []).map((v: any) => v.label).filter(Boolean);
-        questions.push({
-          kind: 'other',
-          label: options.length ? `${label} (options: ${options.join(' / ')})` : label,
-          required,
-        });
+        const options: string[] = (fields[0]?.values ?? []).map((v: any) => String(v.label ?? '')).filter(Boolean);
+        questions.push({ kind: 'other', label, required, prompt, fieldKey, input: type === 'multi_value_multi_select' ? 'multi' : 'single', options });
       } else {
-        questions.push({ kind: 'question', label, required });
+        questions.push({ kind: 'question', label, required, prompt, fieldKey, input: type === 'textarea' ? 'longtext' : 'text' });
       }
     }
   }
@@ -219,15 +222,18 @@ export function normaliseAshbyForm(form: any): FormQuestion[] {
       const required = Boolean(entry.isRequired);
       // Name, email, phone and the like are typed into the form directly; nothing to prepare.
       if (!label || /^_systemfield_(name|email|phone|location)/.test(path) || type === 'Email' || type === 'Phone') continue;
-      const description = entry.descriptionHtml ? htmlToText(String(entry.descriptionHtml)).trim() : '';
-      const options: string[] = (field.selectableValues ?? []).map((v: any) => String(v.label ?? '')).filter(Boolean);
-      const prompt = [description, options.join(' / ')].filter(Boolean).join('\n') || undefined;
-      if (path === '_systemfield_resume') questions.push({ kind: 'cv', label: t('domain.kindCv'), required });
+      const prompt = (entry.descriptionHtml ? htmlToText(String(entry.descriptionHtml)).trim() : '') || undefined;
+      const base = { label, required, prompt, fieldKey: path || undefined };
+      if (path === '_systemfield_resume') questions.push({ kind: 'cv', label: t('domain.kindCv'), required, fieldKey: path, input: 'file' });
       else if (/cover letter|lettre de motivation|anschreiben|motivatiebrief|carta de presentaci|lettera di presentazione/i.test(label))
-        questions.push({ kind: 'cover_letter', label, required, prompt });
-      else if (type === 'File') questions.push({ kind: 'file', label, required, prompt });
-      else if (type === 'String' || type === 'LongText') questions.push({ kind: 'question', label, required, prompt });
-      else questions.push({ kind: 'other', label, required, prompt });
+        questions.push({ ...base, kind: 'cover_letter', input: type === 'File' ? 'file' : 'longtext' });
+      else if (type === 'File') questions.push({ ...base, kind: 'file', input: 'file' });
+      else if (type === 'String' || type === 'LongText') questions.push({ ...base, kind: 'question', input: type === 'LongText' ? 'longtext' : 'text' });
+      else if (type === 'Boolean') questions.push({ ...base, kind: 'other', input: 'boolean', options: ['Yes', 'No'] }); // i18n-ignore: as written on the form
+      else {
+        const options: string[] = (field.selectableValues ?? []).map((v: any) => String(v.label ?? '')).filter(Boolean);
+        questions.push({ ...base, kind: 'other', input: type === 'MultiValueSelect' ? 'multi' : 'single', options });
+      }
     }
   }
   return questions;

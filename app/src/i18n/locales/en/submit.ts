@@ -36,10 +36,36 @@ export default {
   wordLimitLabel: 'Word limit',
   none: 'none',
   add: 'Add',
+  choiceFor: 'Answer to {item}',
+  applyButton: 'Apply on the company’s site',
+  applyNotReady: 'Still to do before applying: {items}.',
+  applyNoLink: 'Add the job’s link under {tab} to apply from here.',
+  applyPrefillHint: 'The form opens with your answers and documents filled in. Check it, then press Submit on the form yourself.',
+  applyCopyHint: 'The form opens in your browser, next to your answers to copy into it.',
+  profileMissing: 'Your name, email and phone are not set. Add them in Settings → {section} and they are filled in too.',
+  panelTitle: 'Your answers',
+  panelIntro: 'Copy each answer into the form. Save files to attach them.',
+  fieldName: 'Name',
+  fieldEmail: 'Email',
+  fieldPhone: 'Phone',
+  copy: 'Copy',
+  copied: 'Copied',
+  saveFile: 'Save file',
+  openFormAgain: 'Open the form again',
+  sentIt: 'I’ve sent it',
+  didYouSendTitle: 'Did you send the application?',
+  didYouSendMessage: 'If you pressed Submit on the form, it is marked as {status} and what you sent is kept as it was.',
+  yesSent: 'Yes, mark as {status}',
+  notYet: 'Not yet',
+  markedApplied: 'Marked as {status}.',
+  bannerFilled: 'Filled in by Applycator: {count}.',
+  bannerCheck: 'Check everything, then press Submit yourself.',
+  bannerYourself: 'Still to do yourself:',
+  formDone: 'Done',
 };
 
 /** Accepted differences from the usual checks (see shared/i18n/check.ts), by message name. */
 export const exceptions: Exceptions = {
-  // "Type" (French) and "Optional" (German) are the usual words there too.
-  same: { type: ['fr'], optional: ['de'] },
+  // "Type" (French), "Optional" and "Name" (German) are the usual words there too.
+  same: { type: ['fr'], optional: ['de'], fieldName: ['de'] },
 };

@@ -230,7 +230,7 @@ try {
   await page.getByRole('button', { name: 'Create application' }).click();
   await page.locator('.req', { hasText: 'PyTorch' }).waitFor();
   await page.getByRole('tab', { name: 'To submit' }).click();
-  await page.getByText('Why Globex?').waitFor();
+  await page.getByText('Why Globex?', { exact: true }).waitFor();
   await step('posting read from Greenhouse, form questions became items to submit');
 
   // Past answers from the other application are offered in the workspace
@@ -242,6 +242,24 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: 'Insert' }).waitFor();
   await page.getByRole('button', { name: 'Close' }).click();
   await step('past answers and answer bank available in the workspace');
+
+  // --- Applying on the company's site: blocked until required items are done, then the form opens next to the answers
+  await page.goto(base);
+  await page.locator('a.card', { hasText: 'ML Engineer' }).click();
+  await page.getByRole('tab', { name: 'To submit' }).click();
+  const apply = page.getByRole('button', { name: 'Apply on the company’s site' });
+  assert.ok(await apply.isDisabled(), 'apply waits for required items');
+  await page.getByText('Still to do before applying: CV and Why Globex?.').waitFor();
+  for (const label of ['CV', 'Why Globex?']) await page.getByLabel(`Status of ${label}`).selectOption('ready');
+  await page.getByText('The form opens in your browser').waitFor();
+  await context.route('https://job-boards.greenhouse.io/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>form</p>' }));
+  const [form] = await Promise.all([context.waitForEvent('page'), apply.click()]);
+  assert.match(form.url(), /job-boards\.greenhouse\.io\/globex\/jobs\/123/);
+  await form.close();
+  const panel = page.getByRole('dialog', { name: 'Your answers' });
+  await panel.getByRole('button', { name: 'I’ve sent it' }).click();
+  await page.getByText('Marked as Applied.').waitFor();
+  await step('apply: waits for required items, opens the form, answers panel, marked applied');
 
   // --- Accepting closes the application and offers to withdraw the others
   await page.goto(base);

@@ -89,14 +89,24 @@ export interface Requirement {
 export type SubmitKind = 'cv' | 'cover_letter' | 'question' | 'file' | 'other';
 export type SubmitStatus = 'todo' | 'draft' | 'ready' | 'submitted';
 
+/** How a question is answered on the company's form. */
+export type FormInput = 'text' | 'longtext' | 'single' | 'multi' | 'boolean' | 'file';
+
 export interface SubmitItem {
   id: Id;
   applicationId: Id;
   kind: SubmitKind;
   label: string;
   required: boolean;
-  /** The form's own instructions for this question, and the choices for a pick-from-a-list question. */
+  /** The form's own instructions for this question. */
   prompt?: string;
+  /** Where this item goes on the company's form, so it can be filled in for the person. */
+  fieldKey?: string;
+  input?: FormInput;
+  /** The choices a pick-from-a-list question offers, as written on the form. */
+  options?: string[];
+  /** The chosen option(s) for such a question. */
+  answer?: string[];
   charLimit?: number;
   wordLimit?: number;
   status: SubmitStatus;

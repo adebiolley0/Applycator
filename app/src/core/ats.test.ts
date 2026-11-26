@@ -44,11 +44,11 @@ describe('normalisers', () => {
     expect(p.location).toBe('London, UK');
     expect(p.text).toContain('• Python & JAX');
     expect(p.questions).toEqual([
-      { kind: 'cv', label: 'CV', required: true },
-      { kind: 'cover_letter', label: 'Cover letter', required: false },
-      { kind: 'question', label: 'Why do you want to join?', required: true },
-      { kind: 'other', label: 'Need sponsorship? (options: Yes / No)', required: true },
-      { kind: 'file', label: 'Transcript', required: false },
+      { kind: 'cv', label: 'CV', required: true, fieldKey: 'resume', input: 'file' },
+      { kind: 'cover_letter', label: 'Cover letter', required: false, fieldKey: 'cover_letter', input: 'file' },
+      { kind: 'question', label: 'Why do you want to join?', required: true, prompt: undefined, fieldKey: 'question_1', input: 'longtext' },
+      { kind: 'other', label: 'Need sponsorship?', required: true, prompt: undefined, fieldKey: 'question_2', input: 'single', options: ['Yes', 'No'] },
+      { kind: 'file', label: 'Transcript', required: false, prompt: undefined, fieldKey: 'question_3', input: 'file' },
     ]);
   });
 
@@ -149,9 +149,9 @@ describe('Ashby application forms', () => {
       ],
     };
     expect(normaliseAshbyForm(form)).toEqual([
-      { kind: 'cv', label: 'CV', required: true },
-      { kind: 'other', label: 'Which offices can you work from?', required: true, prompt: 'Select all that apply\nParis / New York' },
-      { kind: 'question', label: 'Why do you want to work at AMI?', required: true, prompt: 'Describe the value you could bring.' },
+      { kind: 'cv', label: 'CV', required: true, fieldKey: '_systemfield_resume', input: 'file' },
+      { kind: 'other', label: 'Which offices can you work from?', required: true, prompt: 'Select all that apply', fieldKey: 'a', input: 'multi', options: ['Paris', 'New York'] },
+      { kind: 'question', label: 'Why do you want to work at AMI?', required: true, prompt: 'Describe the value you could bring.', fieldKey: 'b', input: 'longtext' },
     ]);
   });
 });
