@@ -95,6 +95,8 @@ export interface SubmitItem {
   kind: SubmitKind;
   label: string;
   required: boolean;
+  /** The form's own instructions for this question, and the choices for a pick-from-a-list question. */
+  prompt?: string;
   charLimit?: number;
   wordLimit?: number;
   status: SubmitStatus;

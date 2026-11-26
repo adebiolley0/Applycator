@@ -99,6 +99,7 @@ export async function createApplication(input: NewApplicationInput): Promise<Id>
     kind: q.kind,
     label: q.label,
     required: q.required,
+    ...('prompt' in q && q.prompt ? { prompt: q.prompt } : {}),
     status: 'todo',
     content: '',
     order,

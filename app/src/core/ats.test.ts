@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectAts, domainOf, fetchPosting, findGreenhouseBoard, normaliseGreenhouse, normaliseHtmlPage, normaliseLever } from './ats';
+import { detectAts, domainOf, fetchPosting, findGreenhouseBoard, normaliseGreenhouse, normaliseHtmlPage, normaliseLever, normaliseAshbyForm } from './ats';
 
 describe('detectAts', () => {
   it.each([
@@ -131,4 +131,27 @@ it('domainOf strips www and tolerates missing scheme', () => {
   expect(domainOf('https://www.Example.com/careers')).toBe('example.com');
   expect(domainOf('example.org')).toBe('example.org');
   expect(domainOf('')).toBe('');
+});
+
+describe('Ashby application forms', () => {
+  it('written questions keep their instructions; choices are listed; contact fields are skipped', () => {
+    const form = {
+      sections: [
+        { fieldEntries: [
+          { field: { path: '_systemfield_name', title: 'Name', type: 'String' }, isRequired: true },
+          { field: { path: '_systemfield_email', title: 'Email', type: 'Email' }, isRequired: true },
+          { field: { path: '_systemfield_resume', title: 'Resume', type: 'File' }, isRequired: true },
+        ] },
+        { title: 'Tell us more about you', fieldEntries: [
+          { field: { path: 'a', title: 'Which offices can you work from?', type: 'MultiValueSelect', selectableValues: [{ label: 'Paris' }, { label: 'New York' }] }, isRequired: true, descriptionHtml: '<p>Select all that apply</p>' },
+          { field: { path: 'b', title: 'Why do you want to work at AMI?', type: 'LongText' }, isRequired: true, descriptionHtml: '<p>Describe the value you could bring.</p>' },
+        ] },
+      ],
+    };
+    expect(normaliseAshbyForm(form)).toEqual([
+      { kind: 'cv', label: 'CV', required: true },
+      { kind: 'other', label: 'Which offices can you work from?', required: true, prompt: 'Select all that apply\nParis / New York' },
+      { kind: 'question', label: 'Why do you want to work at AMI?', required: true, prompt: 'Describe the value you could bring.' },
+    ]);
+  });
 });

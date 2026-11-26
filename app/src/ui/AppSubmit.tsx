@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { FileText, PenLine, Plus, Send, Trash2 } from 'lucide-react';
+import { Download, FileText, PenLine, Plus, Send, Trash2 } from 'lucide-react';
 import { db, submitItem } from '../db';
 import type { Application, SubmitItem, SubmitKind, SubmitStatus, VaultDocument } from '../core/types';
 import { SUBMIT_KINDS, SUBMIT_STATUSES, countWords, fmtDate, isTextItem, uid } from '../core/domain';
-import { Empty, ICON_SMALL, Select, Sheet, TextInput, confirmDialog } from './common';
+import { Empty, ICON_SMALL, Select, Sheet, TextInput, confirmDialog, toast } from './common';
+import { detectAts, fetchPosting } from '../core/ats';
 import { t } from '../i18n';
 
 const STATUS_CLASS: Record<SubmitStatus, string> = {
@@ -19,6 +20,40 @@ export function SubmitTab({ app }: { app: Application }) {
   const items = useLiveQuery(() => db.submitItems.where('applicationId').equals(app.id).sortBy('order'), [app.id], [] as SubmitItem[]);
   const docs = useLiveQuery(() => db.documents.toArray(), [], [] as VaultDocument[]);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  // Greenhouse and Ashby publish their application forms: their questions can be fetched again later.
+  const ats = app.jobUrl ? detectAts(app.jobUrl) : undefined;
+  const canImport = Boolean(ats?.jobId && (ats.ats === 'ashby' || ats.ats === 'greenhouse'));
+
+  async function importQuestions() {
+    setImporting(true);
+    try {
+      const posting = await fetchPosting(app.jobUrl);
+      const have = new Set(items.map((i) => i.label.trim().toLowerCase()));
+      const kinds = new Set(items.map((i) => i.kind));
+      const fresh = posting.questions.filter(
+        (q) => !have.has(q.label.trim().toLowerCase()) && !((q.kind === 'cv' || q.kind === 'cover_letter') && kinds.has(q.kind)),
+      );
+      await db.submitItems.bulkAdd(
+        fresh.map((q, n) => ({
+          id: uid(),
+          applicationId: app.id,
+          kind: q.kind,
+          label: q.label,
+          required: q.required,
+          ...(q.prompt ? { prompt: q.prompt } : {}),
+          status: 'todo' as const,
+          content: '',
+          order: items.length + n,
+        })),
+      );
+      toast(fresh.length ? t('submit.questionsAdded', { count: fresh.length }) : t('submit.questionsNone'));
+    } catch {
+      toast(t('submit.questionsFailed', { addItem: t('submit.addItem') }));
+    } finally {
+      setImporting(false);
+    }
+  }
   const done = items.filter((i) => i.status === 'ready' || i.status === 'submitted').length;
 
   async function setStatus(item: SubmitItem, status: SubmitStatus) {
@@ -65,6 +100,7 @@ export function SubmitTab({ app }: { app: Application }) {
                   .filter(Boolean)
                   .join(' · ')}
               </div>
+              {item.prompt && <p className="item-prompt">{item.prompt}</p>}
               {!text && (item.kind === 'cv' || item.kind === 'file') && (
                 <select
                   style={{ marginTop: 10 }}
@@ -127,6 +163,12 @@ export function SubmitTab({ app }: { app: Application }) {
         <Plus {...ICON_SMALL} aria-hidden />
         {t('submit.addItem')}
       </button>
+      {canImport && (
+        <button className="btn btn-quiet btn-block" style={{ marginTop: 6 }} onClick={() => void importQuestions()} disabled={importing}>
+          <Download {...ICON_SMALL} aria-hidden />
+          {importing ? t('submit.gettingQuestions') : t('submit.getQuestions')}
+        </button>
+      )}
       {adding && <AddItemSheet applicationId={app.id} order={items.length} onClose={() => setAdding(false)} />}
     </div>
   );

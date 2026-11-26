@@ -1729,6 +1729,16 @@ label.check-row {
   font-size: 1.35rem;
   line-height: 1.25;
 }
+/* The form's own instructions for a question, under it. */
+.ws-question-prompt,
+.item-prompt {
+  margin: 6px 0 0;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+  white-space: pre-line;
+}
 .ws-text {
   min-height: 55dvh;
   padding: 0;

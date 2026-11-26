@@ -1,5 +1,6 @@
 import type { AtsKind, SubmitKind } from './types';
 import { htmlToText, parseDateLoose } from './parser';
+import { t } from '../i18n';
 
 export interface AtsRef {
   ats: AtsKind;
@@ -13,6 +14,8 @@ export interface FormQuestion {
   kind: SubmitKind;
   label: string;
   required: boolean;
+  /** Instructions under the question on the form, and the choices offered, if any. */
+  prompt?: string;
 }
 
 export interface NormalisedPosting {
@@ -128,9 +131,9 @@ export function normaliseGreenhouse(data: any, url: string, board: string): Norm
     if (!label) continue;
     const required = Boolean(q.required);
     if (names.some((n) => n === 'resume' || n === 'resume_text')) {
-      questions.push({ kind: 'cv', label: 'CV', required });
+      questions.push({ kind: 'cv', label: t('domain.kindCv'), required });
     } else if (names.some((n) => n === 'cover_letter' || n === 'cover_letter_text')) {
-      questions.push({ kind: 'cover_letter', label: 'Cover letter', required });
+      questions.push({ kind: 'cover_letter', label: t('domain.kindCoverLetter'), required });
     } else {
       const type = String(fields[0]?.type ?? '');
       if (type === 'input_file') {
@@ -199,6 +202,54 @@ export function normaliseAshby(job: any, url: string, board: string): Normalised
     text: html ? htmlToText(html) : String(job.descriptionPlain ?? ''),
     questions: [],
   };
+}
+
+/**
+ * The questions of an Ashby application form. Ashby's public job-board API has the job but not
+ * its form; the form comes from the data behind Ashby's own job page.
+ */
+export function normaliseAshbyForm(form: any): FormQuestion[] {
+  const questions: FormQuestion[] = [];
+  for (const section of form?.sections ?? []) {
+    for (const entry of section?.fieldEntries ?? []) {
+      const field = entry?.field ?? {};
+      const path = String(field.path ?? '');
+      const label = String(field.title ?? '').trim();
+      const type = String(field.type ?? '');
+      const required = Boolean(entry.isRequired);
+      // Name, email, phone and the like are typed into the form directly; nothing to prepare.
+      if (!label || /^_systemfield_(name|email|phone|location)/.test(path) || type === 'Email' || type === 'Phone') continue;
+      const description = entry.descriptionHtml ? htmlToText(String(entry.descriptionHtml)).trim() : '';
+      const options: string[] = (field.selectableValues ?? []).map((v: any) => String(v.label ?? '')).filter(Boolean);
+      const prompt = [description, options.join(' / ')].filter(Boolean).join('\n') || undefined;
+      if (path === '_systemfield_resume') questions.push({ kind: 'cv', label: t('domain.kindCv'), required });
+      else if (/cover letter|lettre de motivation|anschreiben|motivatiebrief|carta de presentaci|lettera di presentazione/i.test(label))
+        questions.push({ kind: 'cover_letter', label, required, prompt });
+      else if (type === 'File') questions.push({ kind: 'file', label, required, prompt });
+      else if (type === 'String' || type === 'LongText') questions.push({ kind: 'question', label, required, prompt });
+      else questions.push({ kind: 'other', label, required, prompt });
+    }
+  }
+  return questions;
+}
+
+const ASHBY_FORM_QUERY =
+  'query ApiJobPosting($organizationHostedJobsPageName: String!, $jobPostingId: String!) { jobPosting(organizationHostedJobsPageName: $organizationHostedJobsPageName, jobPostingId: $jobPostingId) { applicationForm { sections { title fieldEntries { ... on FormFieldEntry { field isRequired descriptionHtml } } } } } }'; // i18n-ignore: query
+
+/** Best effort: a posting without its form is still useful, so any failure here is ignored. */
+async function fetchAshbyForm(fetcher: Fetcher, board: string, jobId: string): Promise<FormQuestion[]> {
+  try {
+    const res = await fetcher('https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiJobPosting', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ operationName: 'ApiJobPosting', variables: { organizationHostedJobsPageName: board, jobPostingId: jobId }, query: ASHBY_FORM_QUERY }),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return normaliseAshbyForm(data?.data?.jobPosting?.applicationForm);
+  } catch {
+    return [];
+  }
 }
 
 /** Reads a generic job page: schema.org JobPosting data first, then the main page content. */
@@ -290,7 +341,9 @@ export async function fetchPosting(rawUrl: string, fetcher: Fetcher = fetch): Pr
     );
     const job = (data.jobs ?? []).find((j: any) => j.id === ref.jobId || String(j.jobUrl ?? '').includes(ref.jobId!));
     if (!job) throw new Error('This job is no longer listed on the company’s Ashby board.');
-    return normaliseAshby(job, url, ref.board);
+    const posting = normaliseAshby(job, url, ref.board);
+    posting.questions = await fetchAshbyForm(fetcher, ref.board, String(job.id ?? ref.jobId));
+    return posting;
   }
 
   const res = await fetcher(url);
