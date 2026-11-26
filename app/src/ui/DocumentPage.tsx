@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import type { DocKind, EntryType, VaultEntry } from '../core/types';
@@ -14,6 +14,7 @@ import type { EntryProposal } from '../ai/tasks/extractEntries';
 import { EntryReviewSheet } from './AiReview';
 import { EntrySheet, TypePicker, blankEntry } from './VaultPage';
 import { t } from '../i18n';
+import { T } from '../i18n/T';
 
 /** A stored document, with the import helper: select text, then create a vault entry from it. */
 export function DocumentPage() {
@@ -104,6 +105,11 @@ export function DocumentPage() {
             </button>
             <span className="muted small">{t('document.aiHint')}</span>
           </div>
+        )}
+        {doc.text && !isAiReady(settings.ai) && (
+          <p className="small muted">
+            <T k="document.aiSetupTip" tags={{ link: (s) => <Link to="/settings">{s}</Link> }} />
+          </p>
         )}
         {aiError && <Notice tone="bad">{aiError}</Notice>}
         {made.length > 0 && (

@@ -16,6 +16,7 @@ export default {
   aiReading: 'Document lezen…',
   aiExtract: 'Items extraheren met AI',
   aiHint: 'Stuurt de tekst van dit document naar je AI-aanbieder. Je controleert alles voordat het wordt toegevoegd.',
+  aiSetupTip: 'Tip: voeg een Claude-API-sleutel toe in <link>Instellingen</link> om met AI items voor je kluis uit de tekst van dit document te halen.',
   entriesMade: { one: '{count} item gemaakt van dit document: {titles}', other: '{count} items gemaakt van dit document: {titles}' },
   selectHint: 'Selecteer een deel van de tekst hieronder en kies dan ‘Item maken van selectie’.',
   noTextTitle: 'Geen leesbare tekst',
