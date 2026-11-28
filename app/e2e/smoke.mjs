@@ -55,7 +55,7 @@ try {
   await page.goto(base);
   await page.getByRole('heading', { name: 'Your job search, in good order.' }).waitFor();
   await shot('welcome');
-  await page.getByRole('button', { name: 'Use it on this device only' }).click();
+  await page.getByRole('button', { name: 'Continue on this device only' }).click();
   await page.getByText('No applications yet').waitFor();
   await step('welcome screen, then the empty app without an account');
   await shot('empty');

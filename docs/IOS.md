@@ -21,7 +21,7 @@ npm run ios:open     # opens Xcode
 
 In Xcode choose an iPhone simulator and press **Run**.
 
-Start the backend on the same Mac (`cd server && npm start`). On the app's welcome screen enter the server address **`http://localhost:8787`** (in the Simulator, `localhost` is your Mac) and create an account. The confirmation code is at http://localhost:8787/dev/outbox.
+Without a server the app runs on the device only. To try accounts, start the backend on the same Mac (`cd server && npm start`) and build with `VITE_ACCOUNTS=on VITE_API_URL=http://localhost:8787 npm run ios:sync` (in the Simulator, `localhost` is your Mac), then create an account. The confirmation code is at http://localhost:8787/dev/outbox.
 
 ## Run it on your iPhone
 

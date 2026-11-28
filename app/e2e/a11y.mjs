@@ -129,6 +129,18 @@ try {
       await page.waitForTimeout(250);
     };
     const check = (screen) => audit(page, setup.name, screen, setup.touch);
+    /** The sign-in screens as shipped, then the account screens that are only there with accounts turned on (ends on sign-up). */
+    const authScreens = async () => {
+      for (const [hash, screen] of [['/signin', 'sign in'], ['/privacy', 'what is stored']]) {
+        await go(hash);
+        await check(screen);
+      }
+      await page.evaluate(() => localStorage.setItem('applycator.accounts', 'on'));
+      for (const [hash, screen] of [['/welcome', 'welcome with accounts'], ['/signin/email', 'sign in with email'], ['/forgot', 'forgot password'], ['/signup', 'sign up']]) {
+        await go(hash);
+        await check(screen);
+      }
+    };
     /** Opens a dialog on the current screen and checks it; the page is reloaded afterwards to close it. */
     const dialog = async (screen, open) => {
       await open();
@@ -144,10 +156,7 @@ try {
         findings.push({ kind: 'language', setup: setup.name, screen: 'welcome', detail: 'a German device did not get the German app' });
       }
       await check('welcome');
-      for (const [hash, screen] of [['/signin', 'sign in'], ['/forgot', 'forgot password'], ['/privacy', 'what is stored'], ['/signup', 'sign up']]) {
-        await go(hash);
-        await check(screen);
-      }
+      await authScreens();
       await seedInto(page);
       for (const [hash, screen] of ROUTES) {
         await go(hash);
@@ -161,12 +170,9 @@ try {
 
     // --- Before signing in
     await page.goto(base);
-    await page.getByRole('link', { name: 'Create an account' }).waitFor();
+    await page.getByRole('button', { name: 'Continue on this device only' }).waitFor();
     await check('welcome');
-    for (const [hash, screen] of [['/signin', 'sign in'], ['/forgot', 'forgot password'], ['/privacy', 'what is stored'], ['/signup', 'sign up']]) {
-      await go(hash);
-      await check(screen);
-    }
+    await authScreens();
 
     if (setup.account) {
       const email = `${setup.name}@example.com`;

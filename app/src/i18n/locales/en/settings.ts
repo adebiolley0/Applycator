@@ -2,7 +2,7 @@ import type { Exceptions } from '../../../../../shared/i18n/check.ts';
 
 export default {
   onlyOnDevice: 'Only on this device',
-  guestCardBody: 'Create an account to keep a safe copy and use Applycator on your phone and your computer. What you have here comes along.',
+  guestCardBody: 'Sign in to keep a safe copy and use Applycator on your phone and your computer. What you have here comes along.',
   searchEverything: 'Search everything',
 
   // About you

@@ -37,13 +37,15 @@ Also under **Settings → Account → Google → Connect** for an account that w
 
 ## Phones and local testing
 
+In the app, accounts are off until launch: build with `VITE_ACCOUNTS=on` (or set `localStorage` `applycator.accounts` to `on` in a browser) to see a working "Continue with Google" button.
+
 Google only accepts redirect addresses that are `http://localhost…` or an `https://` address with a real domain name (not a bare IP address such as `192.168.1.20`). So:
 
 | Where the app runs | Works against a server on your computer? |
 |---|---|
 | Web app on the same computer | Yes |
-| iOS Simulator | Yes: `localhost` in the simulator is your Mac. Use `http://localhost:8787` as the server address |
-| Android emulator | Yes, after `adb reverse tcp:8787 tcp:8787`, with `http://localhost:8787` as the server address |
+| iOS Simulator | Yes: `localhost` in the simulator is your Mac. Build with `VITE_API_URL=http://localhost:8787` |
+| Android emulator | Yes, after `adb reverse tcp:8787 tcp:8787`, built with `VITE_API_URL=http://localhost:8787` |
 | A real phone | Only through an `https://` address: deploy the server, or use a tunnel (for example `cloudflared tunnel --url http://localhost:8787`), set `PUBLIC_URL` to that address and add `<that address>/v1/auth/google/callback` in step 4 |
 
 Sign-in with email and password has no such restriction and works on a real phone against `http://<your computer's address>:8787`.

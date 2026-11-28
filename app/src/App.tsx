@@ -14,7 +14,8 @@ import { DocumentPage } from './ui/DocumentPage';
 import { CompanyPage, InsightsPage, SearchPage } from './ui/OtherPages';
 import { SettingsPage } from './ui/SettingsPage';
 import { AccountPage } from './ui/AccountPage';
-import { AuthCallbackPage, ForgotPasswordPage, PrivacyPage, SignInPage, SignUpPage, VerifyEmailPage, WelcomePage } from './ui/AuthPages';
+import { AuthCallbackPage, EmailSignInPage, ForgotPasswordPage, PrivacyPage, SignInPage, SignUpPage, VerifyEmailPage, WelcomePage } from './ui/AuthPages';
+import { accountsEnabled } from './features';
 import { BrandMark, Wordmark } from './ui/Brand';
 import { ConfirmHost, DockActionContext, ICON, PrimaryButton, ToastHost, type PrimaryAction } from './ui/common';
 import { SyncChip } from './ui/SyncChip';
@@ -178,9 +179,11 @@ function Root() {
     <Routes>
       <Route path="/welcome" element={signedIn || started ? <Navigate to="/" replace /> : <WelcomePage />} />
       <Route path="/signin" element={signedIn ? <Navigate to="/" replace /> : <SignInPage />} />
-      <Route path="/signup" element={signedIn ? <Navigate to="/" replace /> : <SignUpPage />} />
-      <Route path="/verify" element={signedIn ? <Navigate to="/" replace /> : <VerifyEmailPage />} />
-      <Route path="/forgot" element={<ForgotPasswordPage />} />
+      {/* Email and password accounts are not offered for now: only reachable with accounts turned on. */}
+      <Route path="/signin/email" element={signedIn ? <Navigate to="/" replace /> : accountsEnabled() ? <EmailSignInPage /> : <Navigate to="/signin" replace />} />
+      <Route path="/signup" element={signedIn ? <Navigate to="/" replace /> : accountsEnabled() ? <SignUpPage /> : <Navigate to="/signin" replace />} />
+      <Route path="/verify" element={signedIn ? <Navigate to="/" replace /> : accountsEnabled() ? <VerifyEmailPage /> : <Navigate to="/signin" replace />} />
+      <Route path="/forgot" element={accountsEnabled() ? <ForgotPasswordPage /> : <Navigate to="/signin" replace />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="*" element={mayEnter ? <Shell session={session} /> : <Navigate to="/welcome" replace />} />
