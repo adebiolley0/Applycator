@@ -95,24 +95,27 @@ export function RequirementsTab({ app }: { app: Application }) {
 
   return (
     <div>
-      {app.posting?.text.trim() &&
-        (aiReady ? (
-          <div className="row-wrap" style={{ marginBottom: 14 }}>
-            <button className="btn btn-small" onClick={runAnalysis} disabled={aiBusy}>
+      {/* The AI actions are always shown; without AI set up they are greyed out, with the way to turn it on. */}
+      {app.posting?.text.trim() && (
+        <>
+          <div className="row-wrap" style={{ marginBottom: aiReady ? 14 : 6 }}>
+            <button className="btn btn-small" onClick={runAnalysis} disabled={!aiReady || aiBusy}>
               <Sparkles {...ICON_SMALL} aria-hidden />
               {aiBusy ? t('requirements.analysing') : t('requirements.analyseWithAi')}
             </button>
-            <button className="btn btn-small" onClick={runEvidence} disabled={evidenceBusy || aiBusy}>
+            <button className="btn btn-small" onClick={runEvidence} disabled={!aiReady || evidenceBusy || aiBusy}>
               <Sparkles {...ICON_SMALL} aria-hidden />
               {evidenceBusy ? t('requirements.matching') : t('requirements.suggestEvidence')}
             </button>
-            <span className="muted small">{t('requirements.aiPrivacy')}</span>
+            {aiReady && <span className="muted small">{t('requirements.aiPrivacy')}</span>}
           </div>
-        ) : (
-          <p className="muted small">
-            <T k="requirements.aiTip" tags={{ link: (s) => <Link to="/settings">{s}</Link> }} />
-          </p>
-        ))}
+          {!aiReady && (
+            <p className="muted small">
+              <T k="requirements.aiTip" tags={{ link: (s) => <Link to="/settings">{s}</Link> }} />
+            </p>
+          )}
+        </>
+      )}
       {aiError && <Notice tone="bad">{aiError}</Notice>}
       {rated.length > 0 && (
         <>

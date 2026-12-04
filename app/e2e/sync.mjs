@@ -16,6 +16,13 @@ const google = await startFakeGoogle();
 const backend = await startBackend(google.env);
 const base = `${backend.url}/`;
 const browser = await chromium.launch();
+// Accounts are not offered in the app yet; this test turns them on in every browser it opens.
+const realNewContext = browser.newContext.bind(browser);
+browser.newContext = async (options) => {
+  const context = await realNewContext(options);
+  await context.addInitScript(() => localStorage.setItem('applycator.accounts', 'on'));
+  return context;
+};
 
 const laptopContext = await browser.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
 const phoneContext = await browser.newContext({ ...devices['iPhone 14'] });
@@ -39,7 +46,7 @@ try {
   await laptop.goto(base);
   await laptop.getByRole('heading', { name: 'Get started' }).waitFor();
   await onLaptop.shot('01-welcome');
-  await laptop.getByRole('link', { name: 'Create an account' }).click();
+  await laptop.goto(`${base}#/signup`);
   await laptop.getByLabel('Your name').fill('Jane Doe');
   await laptop.getByLabel('Email').fill(EMAIL);
   await laptop.getByLabel('Password', { exact: true }).fill('short');
@@ -84,7 +91,7 @@ try {
 
   // --- The phone signs in and receives everything
   await phone.goto(base);
-  await phone.getByRole('link', { name: 'I already have an account' }).click();
+  await phone.goto(`${base}#/signin/email`);
   await phone.getByRole('heading', { name: 'Welcome back' }).waitFor();
   onPhone.allow(/status of 401/);
   await phone.getByLabel('Email', { exact: true }).fill(EMAIL);
@@ -170,6 +177,10 @@ try {
   await onPhone.shot('03-signed-out-elsewhere');
   await phone.getByText('Berlin').first().waitFor();
   await phone.getByRole('link', { name: 'Sign in again' }).click();
+  // Signing in again offers Google; this account has a password, so the test uses the email screen.
+  await phone.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+  await phone.getByRole('button', { name: /Continue with Google/ }).waitFor();
+  await phone.goto(`${base}#/signin/email`);
   await phone.getByRole('heading', { name: 'Welcome back' }).waitFor();
   await phone.getByLabel('Email', { exact: true }).fill(EMAIL);
   await phone.getByLabel('Password', { exact: true }).fill('an-entirely-new-password-7');
@@ -193,7 +204,7 @@ try {
       }),
   );
   assert.equal(left, 0, 'nothing of the account is left in the browser after signing out');
-  await laptop.getByRole('link', { name: 'I already have an account' }).click();
+  await laptop.goto(`${base}#/signin/email`);
   await laptop.getByRole('heading', { name: 'Welcome back' }).waitFor();
   await laptop.getByLabel('Email', { exact: true }).fill(EMAIL);
   await laptop.getByLabel('Password', { exact: true }).fill('an-entirely-new-password-7');

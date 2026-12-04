@@ -3,7 +3,7 @@ import type en from '../en/settings.ts';
 
 export default {
   onlyOnDevice: 'Solo en este dispositivo',
-  guestCardBody: 'Crea una cuenta para tener una copia segura y usar Applycator en el móvil y en el ordenador. Lo que tienes aquí se viene contigo.',
+  guestCardBody: 'Inicia sesión para tener una copia segura y usar Applycator en el móvil y en el ordenador. Lo que tienes aquí se viene contigo.',
   searchEverything: 'Buscar en todo',
   aboutYou: 'Sobre ti',
   aboutYouHint: 'Se usa en los correos y en la cabecera de las cartas exportadas.',

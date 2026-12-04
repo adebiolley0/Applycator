@@ -1,9 +1,19 @@
 import { db, logEvent } from './db';
 import type { Application, Company, Id, Requirement, SubmitItem } from './core/types';
 import { nowIso, uid } from './core/domain';
-import { ATS_LABELS, detectAts, domainOf, type NormalisedPosting } from './core/ats';
+import { ATS_LABELS, detectAts, domainOf, type FormQuestion, type NormalisedPosting } from './core/ats';
 import { parsePosting } from './core/parser';
 import { formatTag, t } from './i18n';
+
+/** The parts of a form question an item keeps, so the form can be filled in later. */
+export function formFields(q: FormQuestion): Partial<SubmitItem> {
+  const out: Partial<SubmitItem> = {};
+  if (q.prompt) out.prompt = q.prompt;
+  if (q.fieldKey) out.fieldKey = q.fieldKey;
+  if (q.input) out.input = q.input;
+  if (q.options?.length) out.options = q.options;
+  return out;
+}
 
 export interface NewApplicationInput {
   companyId?: Id;
@@ -99,6 +109,7 @@ export async function createApplication(input: NewApplicationInput): Promise<Id>
     kind: q.kind,
     label: q.label,
     required: q.required,
+    ...formFields(q),
     status: 'todo',
     content: '',
     order,

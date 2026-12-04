@@ -3,7 +3,7 @@ import type en from '../en/settings.ts';
 
 export default {
   onlyOnDevice: 'Alleen op dit apparaat',
-  guestCardBody: 'Maak een account aan om een veilige kopie te bewaren en Applycator op je telefoon en je computer te gebruiken. Wat je hier hebt, gaat mee.',
+  guestCardBody: 'Log in om een veilige kopie te bewaren en Applycator op je telefoon en je computer te gebruiken. Wat je hier hebt, gaat mee.',
   searchEverything: 'Alles doorzoeken',
   aboutYou: 'Over jou',
   aboutYouHint: 'Gebruikt in e-mails en bovenaan geëxporteerde brieven.',

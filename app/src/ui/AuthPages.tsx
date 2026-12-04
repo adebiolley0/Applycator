@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Capacitor } from '@capacitor/core';
 import { Check, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import type { AuthResponse, ServerInfo } from '../../../shared/protocol';
-import { ApiError, NoServerError, OfflineError, needsServerUrl, saveServerUrl, savedServerUrl, serverUrl } from '../sync/api';
+import { ApiError, NoServerError, OfflineError, serverUrl } from '../sync/api';
+import { accountsEnabled } from '../features';
 import { setLocal } from '../db';
 import { finishGoogle, startGoogle, type GoogleOutcome } from '../sync/google';
 import { abandon, attach, canConfirm, forgotPassword, resendVerification, resetPassword, serverInfo, signIn, signUp, useSession, verifyEmail } from '../sync/session';
@@ -74,6 +74,8 @@ function useServer(): { info: ServerInfo | null | undefined; retry: () => void }
   const [info, setInfo] = useState<ServerInfo | null>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    // Until accounts launch there is no server to ask.
+    if (!accountsEnabled()) return setInfo(null);
     const controller = new AbortController();
     setInfo(undefined);
     serverInfo(controller.signal).then(setInfo, () => !controller.signal.aborted && setInfo(null));
@@ -82,66 +84,21 @@ function useServer(): { info: ServerInfo | null | undefined; retry: () => void }
   return { info, retry: () => setAttempt((n) => n + 1) };
 }
 
-/** Phone builds (and local testing) can point the app at a server. */
-function ServerAddress({ info, onSaved }: { info: ServerInfo | null | undefined; onSaved: () => void }) {
-  const native = Capacitor.isNativePlatform();
-  const [editing, setEditing] = useState(needsServerUrl());
-  const [url, setUrl] = useState(savedServerUrl() || serverUrl() || '');
-  if (!native && info !== null) return null;
-
-  if (!editing) {
-    return (
-      <>
-        {info === null && (
-          <Notice tone="bad">
-            {serverUrl() ? t('auth.serverUnreachableAt', { url: serverUrl() ?? '' }) : t('auth.serverUnreachable')}{' '}
-            <button className="link-btn" onClick={onSaved}>
-              {t('auth.tryAgain')}
-            </button>
-          </Notice>
-        )}
-        <p className="small muted">
-          {serverUrl() ? t('auth.serverIs', { url: serverUrl() ?? '' }) : t('auth.serverIsThisSite')}{' '}
-          <button className="link-btn" onClick={() => setEditing(true)}>
-            {t('auth.change')}
-          </button>
-        </p>
-      </>
-    );
-  }
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        saveServerUrl(url);
-        setEditing(false);
-        onSaved();
-      }}
-    >
-      <TextInput
-        label={t('auth.serverAddress')}
-        type="url"
-        value={url}
-        onChange={setUrl}
-        placeholder="https://applycator.example.com" // i18n-ignore: sample address
-        hint={t('auth.serverAddressHint', { example: 'http://192.168.1.20:8787' })}
-      />
-      <button className="btn btn-block" style={{ marginBottom: 18 }}>
-        {t('auth.useThisServer')}
-      </button>
-    </form>
-  );
-}
-
-function GoogleButton({ info, onError }: { info: ServerInfo | null | undefined; onError: (message: string) => void }) {
+/**
+ * Signing in with Google. Until accounts launch it is shown as coming soon, so people know what
+ * is on its way and that what they add now will come along.
+ */
+function GoogleButton({ info, onError, divider = true }: { info: ServerInfo | null | undefined; onError: (message: string) => void; divider?: boolean }) {
   const [busy, setBusy] = useState(false);
-  if (!info?.google.enabled) return null;
+  const live = accountsEnabled();
+  if (live && info !== undefined && !info?.google.enabled) return null;
   return (
     <>
       <button
         type="button"
         className="btn btn-google btn-block"
-        disabled={busy}
+        disabled={!live || busy || info === undefined}
+        aria-describedby={live ? undefined : 'accounts-soon'}
         onClick={() => {
           setBusy(true);
           startGoogle('signin').catch((e) => {
@@ -152,8 +109,14 @@ function GoogleButton({ info, onError }: { info: ServerInfo | null | undefined; 
       >
         <GoogleG />
         {t('auth.continueWithGoogle')}
+        {!live && <span className="badge">{t('auth.comingSoon')}</span>}
       </button>
-      <div className="divider">{t('auth.or')}</div>
+      {!live && (
+        <p id="accounts-soon" className="small muted" style={{ textAlign: 'center', marginTop: 8 }}>
+          {t('auth.accountsComingSoon')}
+        </p>
+      )}
+      {divider && <div className="divider">{t('auth.or')}</div>}
     </>
   );
 }
@@ -264,7 +227,7 @@ const mailboxLink = (text: string) => (
 // ---------------------------------------------------------------------------------------------
 
 export function WelcomePage() {
-  const { info, retry } = useServer();
+  const { info } = useServer();
   const [error, setError] = useState('');
   return (
     <AuthLayout>
@@ -272,19 +235,9 @@ export function WelcomePage() {
       <h1 className="only-wide">{t('auth.getStarted')}</h1>
       <p className="auth-lead">{t('auth.welcomeLead')}</p>
       {error && <Notice tone="bad">{error}</Notice>}
-      <ServerAddress info={info} onSaved={retry} />
       <GoogleButton info={info} onError={setError} />
-      <div className="stack">
-        <Link className="btn btn-primary btn-block" to="/signup">
-          {t('auth.createAnAccount')}
-        </Link>
-        <Link className="btn btn-block" to="/signin">
-          {t('auth.haveAccount')}
-        </Link>
-      </div>
-      <div className="divider">{t('auth.or')}</div>
       <button
-        className="btn btn-quiet btn-block"
+        className={`btn btn-block ${accountsEnabled() ? '' : 'btn-primary'}`}
         // The app opens as soon as this choice is stored.
         onClick={() => void setLocal('localOnly', true)}
       >
@@ -297,9 +250,29 @@ export function WelcomePage() {
   );
 }
 
+/** Signing in from inside the app (settings, the side bar): an account is Google sign-in. */
 export function SignInPage() {
+  const { info } = useServer();
+  const { dialog } = useFinishSignIn();
+  const [error, setError] = useState('');
+  return (
+    <AuthLayout>
+      <h1>{t('common.signIn')}</h1>
+      <p className="auth-lead">{t('auth.accountLead')}</p>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <GoogleButton info={info} onError={setError} divider={false} />
+      <p className="small muted link-row">
+        <Link to="/">{t('common.back')}</Link>
+      </p>
+      {dialog}
+    </AuthLayout>
+  );
+}
+
+/** Email and password: kept for the server's own accounts, not offered in the app for now. */
+export function EmailSignInPage() {
   const navigate = useNavigate();
-  const { info, retry } = useServer();
+  const { info } = useServer();
   const { finish, dialog } = useFinishSignIn();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -325,7 +298,6 @@ export function SignInPage() {
       <h1>{t('auth.signInTitle')}</h1>
       <p className="auth-lead">{t('auth.signInLead')}</p>
       {error && <Notice tone="bad">{error}</Notice>}
-      <ServerAddress info={info} onSaved={retry} />
       <GoogleButton info={info} onError={setError} />
       <form onSubmit={submit}>
         <TextInput label={t('auth.email')} type="email" value={email} onChange={setEmail} autoComplete="username" inputMode="email" required autoFocus />
@@ -340,7 +312,7 @@ export function SignInPage() {
         <Link to="/signup">{t('auth.createAnAccount')}</Link>
       </p>
       <p className="small muted link-row">
-        <Link to="/welcome">{t('common.back')}</Link>
+        <Link to="/signin">{t('common.back')}</Link>
       </p>
       {dialog}
     </AuthLayout>
@@ -349,7 +321,7 @@ export function SignInPage() {
 
 export function SignUpPage() {
   const navigate = useNavigate();
-  const { info, retry } = useServer();
+  const { info } = useServer();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -381,7 +353,6 @@ export function SignUpPage() {
       <p className="auth-lead">{t('auth.signUpLead')}</p>
       {info?.signup === 'closed' && <Notice>{t('auth.signUpClosed')}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
-      <ServerAddress info={info} onSaved={retry} />
       <GoogleButton info={info} onError={setError} />
       <form onSubmit={submit}>
         <TextInput label={t('auth.yourName')} value={name} onChange={setName} autoComplete="name" error={fields.name} />
@@ -407,7 +378,7 @@ export function SignUpPage() {
         </button>
       </form>
       <p className="small" style={{ marginTop: 16 }}>
-        <T k="auth.haveAccountSignIn" tags={{ link: (s) => <Link to="/signin">{s}</Link> }} />
+        <T k="auth.haveAccountSignIn" tags={{ link: (s) => <Link to="/signin/email">{s}</Link> }} />
       </p>
     </AuthLayout>
   );
@@ -453,7 +424,7 @@ export function VerifyEmailPage() {
       )}
       {!mayConfirm && (
         <Notice tone="warn">
-          <T k="auth.confirmOnOtherDevice" tags={{ link: (s) => <Link to="/signin">{s}</Link> }} />
+          <T k="auth.confirmOnOtherDevice" tags={{ link: (s) => <Link to="/signin/email">{s}</Link> }} />
         </Notice>
       )}
       {error && <Notice tone="bad">{error}</Notice>}
@@ -561,7 +532,7 @@ export function ForgotPasswordPage() {
             void run(async () => {
               await resetPassword(email, code, password);
               toast(t('auth.passwordChanged'));
-              navigate('/signin', { replace: true });
+              navigate('/signin/email', { replace: true });
             });
           }}
         >
@@ -588,7 +559,7 @@ export function ForgotPasswordPage() {
         </form>
       )}
       <p className="small link-row">
-        <Link to="/signin">{t('auth.backToSignIn')}</Link>
+        <Link to="/signin/email">{t('auth.backToSignIn')}</Link>
       </p>
     </AuthLayout>
   );

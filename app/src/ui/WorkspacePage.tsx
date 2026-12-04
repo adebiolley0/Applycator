@@ -129,7 +129,12 @@ function Workspace({ item, app, company }: { item: SubmitItem; app: Application;
       />
       <div className="ws-main">
         <main className="ws-editor">
-          {item.kind === 'question' && <div className="ws-question">{item.label}</div>}
+          {item.kind === 'question' && (
+            <div className="ws-question">
+              {item.label}
+              {item.prompt && <div className="ws-question-prompt">{item.prompt}</div>}
+            </div>
+          )}
           {item.status === 'submitted' && (
             <Notice tone="info">{t('workspace.submittedNotice', { date: fmtDate(item.submittedAt) })}</Notice>
           )}

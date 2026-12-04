@@ -1,5 +1,6 @@
-import type { AtsKind, SubmitKind } from './types';
+import type { AtsKind, FormInput, SubmitKind } from './types';
 import { htmlToText, parseDateLoose } from './parser';
+import { t } from '../i18n';
 
 export interface AtsRef {
   ats: AtsKind;
@@ -13,6 +14,12 @@ export interface FormQuestion {
   kind: SubmitKind;
   label: string;
   required: boolean;
+  /** Instructions under the question on the form. */
+  prompt?: string;
+  /** The form's key for the field, how it is answered, and the choices offered. */
+  fieldKey?: string;
+  input?: FormInput;
+  options?: string[];
 }
 
 export interface NormalisedPosting {
@@ -127,23 +134,22 @@ export function normaliseGreenhouse(data: any, url: string, board: string): Norm
     const label = String(q.label ?? '').trim();
     if (!label) continue;
     const required = Boolean(q.required);
+    const description = q.description ? htmlToText(decodeEntities(String(q.description))).trim() : '';
+    const prompt = description || undefined;
     if (names.some((n) => n === 'resume' || n === 'resume_text')) {
-      questions.push({ kind: 'cv', label: 'CV', required });
+      questions.push({ kind: 'cv', label: t('domain.kindCv'), required, fieldKey: 'resume', input: 'file' });
     } else if (names.some((n) => n === 'cover_letter' || n === 'cover_letter_text')) {
-      questions.push({ kind: 'cover_letter', label: 'Cover letter', required });
+      questions.push({ kind: 'cover_letter', label: t('domain.kindCoverLetter'), required, fieldKey: 'cover_letter', input: 'file' });
     } else {
       const type = String(fields[0]?.type ?? '');
+      const fieldKey = names[0] || undefined;
       if (type === 'input_file') {
-        questions.push({ kind: 'file', label, required });
+        questions.push({ kind: 'file', label, required, prompt, fieldKey, input: 'file' });
       } else if (type.startsWith('multi_value')) {
-        const options = (fields[0]?.values ?? []).map((v: any) => v.label).filter(Boolean);
-        questions.push({
-          kind: 'other',
-          label: options.length ? `${label} (options: ${options.join(' / ')})` : label,
-          required,
-        });
+        const options: string[] = (fields[0]?.values ?? []).map((v: any) => String(v.label ?? '')).filter(Boolean);
+        questions.push({ kind: 'other', label, required, prompt, fieldKey, input: type === 'multi_value_multi_select' ? 'multi' : 'single', options });
       } else {
-        questions.push({ kind: 'question', label, required });
+        questions.push({ kind: 'question', label, required, prompt, fieldKey, input: type === 'textarea' ? 'longtext' : 'text' });
       }
     }
   }
@@ -199,6 +205,57 @@ export function normaliseAshby(job: any, url: string, board: string): Normalised
     text: html ? htmlToText(html) : String(job.descriptionPlain ?? ''),
     questions: [],
   };
+}
+
+/**
+ * The questions of an Ashby application form. Ashby's public job-board API has the job but not
+ * its form; the form comes from the data behind Ashby's own job page.
+ */
+export function normaliseAshbyForm(form: any): FormQuestion[] {
+  const questions: FormQuestion[] = [];
+  for (const section of form?.sections ?? []) {
+    for (const entry of section?.fieldEntries ?? []) {
+      const field = entry?.field ?? {};
+      const path = String(field.path ?? '');
+      const label = String(field.title ?? '').trim();
+      const type = String(field.type ?? '');
+      const required = Boolean(entry.isRequired);
+      // Name, email, phone and the like are typed into the form directly; nothing to prepare.
+      if (!label || /^_systemfield_(name|email|phone|location)/.test(path) || type === 'Email' || type === 'Phone') continue;
+      const prompt = (entry.descriptionHtml ? htmlToText(String(entry.descriptionHtml)).trim() : '') || undefined;
+      const base = { label, required, prompt, fieldKey: path || undefined };
+      if (path === '_systemfield_resume') questions.push({ kind: 'cv', label: t('domain.kindCv'), required, fieldKey: path, input: 'file' });
+      else if (/cover letter|lettre de motivation|anschreiben|motivatiebrief|carta de presentaci|lettera di presentazione/i.test(label))
+        questions.push({ ...base, kind: 'cover_letter', input: type === 'File' ? 'file' : 'longtext' });
+      else if (type === 'File') questions.push({ ...base, kind: 'file', input: 'file' });
+      else if (type === 'String' || type === 'LongText') questions.push({ ...base, kind: 'question', input: type === 'LongText' ? 'longtext' : 'text' });
+      else if (type === 'Boolean') questions.push({ ...base, kind: 'other', input: 'boolean', options: ['Yes', 'No'] }); // i18n-ignore: as written on the form
+      else {
+        const options: string[] = (field.selectableValues ?? []).map((v: any) => String(v.label ?? '')).filter(Boolean);
+        questions.push({ ...base, kind: 'other', input: type === 'MultiValueSelect' ? 'multi' : 'single', options });
+      }
+    }
+  }
+  return questions;
+}
+
+const ASHBY_FORM_QUERY =
+  'query ApiJobPosting($organizationHostedJobsPageName: String!, $jobPostingId: String!) { jobPosting(organizationHostedJobsPageName: $organizationHostedJobsPageName, jobPostingId: $jobPostingId) { applicationForm { sections { title fieldEntries { ... on FormFieldEntry { field isRequired descriptionHtml } } } } } }'; // i18n-ignore: query
+
+/** Best effort: a posting without its form is still useful, so any failure here is ignored. */
+async function fetchAshbyForm(fetcher: Fetcher, board: string, jobId: string): Promise<FormQuestion[]> {
+  try {
+    const res = await fetcher('https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiJobPosting', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ operationName: 'ApiJobPosting', variables: { organizationHostedJobsPageName: board, jobPostingId: jobId }, query: ASHBY_FORM_QUERY }),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return normaliseAshbyForm(data?.data?.jobPosting?.applicationForm);
+  } catch {
+    return [];
+  }
 }
 
 /** Reads a generic job page: schema.org JobPosting data first, then the main page content. */
@@ -290,7 +347,9 @@ export async function fetchPosting(rawUrl: string, fetcher: Fetcher = fetch): Pr
     );
     const job = (data.jobs ?? []).find((j: any) => j.id === ref.jobId || String(j.jobUrl ?? '').includes(ref.jobId!));
     if (!job) throw new Error('This job is no longer listed on the company’s Ashby board.');
-    return normaliseAshby(job, url, ref.board);
+    const posting = normaliseAshby(job, url, ref.board);
+    posting.questions = await fetchAshbyForm(fetcher, ref.board, String(job.id ?? ref.jobId));
+    return posting;
   }
 
   const res = await fetcher(url);

@@ -30,12 +30,14 @@ To work on the app with instant reload, run `npm run dev` in `app/` while the se
 
 ## The phone apps
 
-Both apps are the same web code inside a native shell. On the welcome screen they ask for the **server address**: use your computer's address on your network, for example `http://192.168.1.20:8787`, and start the server with `HOST=0.0.0.0 npm start` so that other devices can reach it.
+Both apps are the same web code inside a native shell. People choose between signing in (Google, shown as "coming soon" for now) and using the app on the device only; they are never asked for a server address.
+
+**Accounts are off for now.** Turn them on with `VITE_ACCOUNTS=on` at build time, or in a browser with `localStorage.setItem('applycator.accounts', 'on')` (development and the end-to-end tests). The email and password screens (`#/signin/email`, `#/signup`) are only reachable with accounts on.
 
 - **Android:** every push builds a debug APK (GitHub → Actions → *Build Android app* → `applycator-debug-apk`). Install it on the phone. To build yourself: `cd app && npm run android:sync && cd android && ./gradlew assembleDebug`.
 - **iOS:** needs a Mac with Xcode. `cd app && npm install && npm run ios:sync && npm run ios:open`, then press Run. Details, including running on your own iPhone: [docs/IOS.md](docs/IOS.md).
 
-To bake a server address into a build instead of typing it: `VITE_API_URL=https://your-server npm run build`.
+The phone apps reach the server at the address built into them: `VITE_ACCOUNTS=on VITE_API_URL=https://your-server npm run build` (for a server on your computer, its address on your network, for example `http://192.168.1.20:8787`, with the server started as `HOST=0.0.0.0 npm start`).
 
 ## Sign in with Google
 

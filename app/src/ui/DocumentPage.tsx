@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import type { DocKind, EntryType, VaultEntry } from '../core/types';
@@ -14,6 +14,7 @@ import type { EntryProposal } from '../ai/tasks/extractEntries';
 import { EntryReviewSheet } from './AiReview';
 import { EntrySheet, TypePicker, blankEntry } from './VaultPage';
 import { t } from '../i18n';
+import { T } from '../i18n/T';
 
 /** A stored document, with the import helper: select text, then create a vault entry from it. */
 export function DocumentPage() {
@@ -80,11 +81,12 @@ export function DocumentPage() {
           </button>
         </div>
 
-        {doc.text && isAiReady(settings.ai) && (
+        {/* Always shown when there is text; greyed out until AI is set up. */}
+        {doc.text && (
           <div className="row-wrap" style={{ marginBottom: 10 }}>
             <button
               className="btn btn-primary btn-small"
-              disabled={aiBusy}
+              disabled={!isAiReady(settings.ai) || aiBusy}
               onClick={async () => {
                 setAiBusy(true);
                 setAiError('');
@@ -102,7 +104,9 @@ export function DocumentPage() {
               <Sparkles {...ICON_SMALL} aria-hidden />
               {aiBusy ? t('document.aiReading') : t('document.aiExtract')}
             </button>
-            <span className="muted small">{t('document.aiHint')}</span>
+            <span className="muted small">
+              {isAiReady(settings.ai) ? t('document.aiHint') : <T k="document.aiSetupTip" tags={{ link: (s) => <Link to="/settings">{s}</Link> }} />}
+            </span>
           </div>
         )}
         {aiError && <Notice tone="bad">{aiError}</Notice>}

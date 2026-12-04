@@ -36,10 +36,7 @@ export function SettingsPage() {
                   {t('settings.guestCardBody')}
                 </p>
                 <div className="row-wrap">
-                  <Link className="btn btn-primary btn-small" to="/signup">
-                    {t('auth.createAnAccount')}
-                  </Link>
-                  <Link className="btn btn-small" to="/signin">
+                  <Link className="btn btn-primary btn-small" to="/signin">
                     {t('common.signIn')}
                   </Link>
                 </div>

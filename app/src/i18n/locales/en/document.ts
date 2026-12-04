@@ -15,6 +15,7 @@ export default {
   aiReading: 'Reading the document…',
   aiExtract: 'Extract entries with AI',
   aiHint: 'Sends this document’s text to your AI provider. You review everything before it is added.',
+  aiSetupTip: 'Tip: add a Claude API key in <link>Settings</link> to turn this document’s text into vault entries with AI.',
   entriesMade: { one: '{count} entry created from this document: {titles}', other: '{count} entries created from this document: {titles}' },
   selectHint: 'Select any part of the text below, then choose “Create entry from selection”.',
   noTextTitle: 'No readable text',

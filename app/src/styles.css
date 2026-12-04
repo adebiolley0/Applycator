@@ -1729,6 +1729,16 @@ label.check-row {
   font-size: 1.35rem;
   line-height: 1.25;
 }
+/* The form's own instructions for a question, under it. */
+.ws-question-prompt,
+.item-prompt {
+  margin: 6px 0 0;
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+  white-space: pre-line;
+}
 .ws-text {
   min-height: 55dvh;
   padding: 0;
@@ -2433,4 +2443,63 @@ label.check-row {
   .auth-foot a {
     padding: 12px 0;
   }
+}
+
+/* Applying on the company's site */
+.choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--field);
+  border-radius: 999px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.choice[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+@media (pointer: coarse) {
+  .choice {
+    min-height: 44px;
+  }
+}
+.apply-box {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.apply-box p {
+  margin: 8px 0 0;
+}
+.answer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.answer-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.answer-value {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  white-space: pre-wrap;
 }

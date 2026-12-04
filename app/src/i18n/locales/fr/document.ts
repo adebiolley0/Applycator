@@ -16,6 +16,7 @@ export default {
   aiReading: 'Lecture du document…',
   aiExtract: 'Extraire des fiches avec l’IA',
   aiHint: 'Envoie le texte de ce document à votre fournisseur d’IA. Vous vérifiez tout avant l’ajout.',
+  aiSetupTip: 'Astuce : ajoutez une clé d’API Claude dans les <link>Paramètres</link> pour transformer le texte de ce document en fiches du coffre avec l’IA.',
   entriesMade: { one: '{count} fiche créée à partir de ce document\u00a0: {titles}', other: '{count} fiches créées à partir de ce document\u00a0: {titles}' },
   selectHint: 'Sélectionnez une partie du texte ci-dessous, puis choisissez «\u00a0Créer une fiche à partir de la sélection\u00a0».',
   noTextTitle: 'Aucun texte lisible',

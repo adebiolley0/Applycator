@@ -16,6 +16,7 @@ export default {
   aiReading: 'Dokument wird gelesen…',
   aiExtract: 'Einträge mit KI extrahieren',
   aiHint: 'Sendet den Text dieses Dokuments an deinen KI-Anbieter. Du prüfst alles, bevor es hinzugefügt wird.',
+  aiSetupTip: 'Tipp: Hinterlege einen Claude-API-Schlüssel in den <link>Einstellungen</link>, um aus dem Text dieses Dokuments mit KI Einträge für deinen Tresor zu machen.',
   entriesMade: { one: '{count} Eintrag aus diesem Dokument erstellt: {titles}', other: '{count} Einträge aus diesem Dokument erstellt: {titles}' },
   selectHint: 'Markiere einen Teil des Textes unten und wähle dann „Eintrag aus Auswahl erstellen“.',
   noTextTitle: 'Kein lesbarer Text',

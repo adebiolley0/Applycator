@@ -5,19 +5,10 @@ export default {
   tagline: 'Every application, <em>in good order.</em>',
   featurePaste: 'Paste a job link. Applycator reads the posting and lists what they ask for.',
   featureVault: 'Keep your experience in one vault and reuse it in every application.',
-  featureDevices: 'Write on your computer, check on your phone. Everything stays in step.',
+  featureDevices: 'Soon: sign in to use it on your phone and your computer, always in step.',
   privacyTitle: 'What Applycator stores, and where',
 
   // Server address (phone builds, local testing)
-  serverUnreachable: 'Could not reach the server. Is it running?',
-  serverUnreachableAt: 'Could not reach the server at {url}. Is it running?',
-  tryAgain: 'Try again',
-  serverIs: 'Server: {url}',
-  serverIsThisSite: 'Server: this site',
-  change: 'Change',
-  serverAddress: 'Server address',
-  serverAddressHint: 'Where your Applycator server runs. For a server on your own computer, use its address on your network, for example {example}.',
-  useThisServer: 'Use this server',
   continueWithGoogle: 'Continue with Google',
   or: 'or',
 
@@ -37,11 +28,13 @@ export default {
   // Welcome
   welcomeTitle: 'Your job search, in good order.',
   getStarted: 'Get started',
-  welcomeLead: 'Track every application, keep your experience in one vault, and write better answers, on your phone and your computer.',
+  welcomeLead: 'Track every application, keep your experience in one vault, and write better answers.',
   createAnAccount: 'Create an account',
-  haveAccount: 'I already have an account',
-  useLocally: 'Use it on this device only',
+  useLocally: 'Continue on this device only',
   useLocallyHint: 'No account needed. Nothing leaves this device, and you can add an account later without losing anything.',
+  comingSoon: 'Coming soon',
+  accountsComingSoon: 'Signing in is coming soon. Until then, everything stays on this device, and comes along when you sign in.',
+  accountLead: 'Sign in to keep a safe copy of your job search and use it on all your devices. What you have here comes along.',
 
   // Sign in
   signInTitle: 'Welcome back',
@@ -122,8 +115,6 @@ export const exceptions: Exceptions = {
     privacyLead: ['version'],
   },
   same: {
-    // "Server" is the everyday word in German, Dutch and Italian.
-    serverIs: ['de', 'nl', 'it'],
     // "Code" is the usual word for a one-time code in French, German and Dutch.
     code: ['fr', 'de', 'nl'],
     // "Password" is the everyday word in Italian.

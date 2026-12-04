@@ -85,8 +85,6 @@ export function memoryTokenStore(): TokenStore {
   };
 }
 
-const SERVER_KEY = 'applycator.server';
-
 interface Options {
   fetch: typeof fetch;
   tokenStore: TokenStore;
@@ -112,34 +110,17 @@ export const platform = (): Platform => {
 };
 
 /** A server address typed in on this device (phone builds, local testing). */
-export function savedServerUrl(): string {
-  try {
-    return localStorage.getItem(SERVER_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function saveServerUrl(url: string): void {
-  const cleaned = url.trim().replace(/\/+$/, '');
-  if (cleaned) localStorage.setItem(SERVER_KEY, cleaned);
-  else localStorage.removeItem(SERVER_KEY);
-}
-
 /**
  * The server's address. The web app is served by the server itself, so it is the page's own
- * origin. The phone apps get it at build time (VITE_API_URL) or from the sign-in screen.
+ * origin. The phone apps get it at build time (VITE_API_URL). People never type it in.
  */
 export function serverUrl(): string | undefined {
   if (options.baseUrl !== undefined) return options.baseUrl;
-  const saved = savedServerUrl();
-  if (saved) return saved;
   const built = (import.meta.env?.VITE_API_URL as string | undefined)?.replace(/\/+$/, '');
   if (built) return built;
   return Capacitor.isNativePlatform() ? undefined : '';
 }
 
-export const needsServerUrl = () => serverUrl() === undefined;
 
 // ---------------------------------------------------------------------------------------------
 // Access token (memory only) and its renewal
